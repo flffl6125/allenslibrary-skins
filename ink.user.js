@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         알렌의서재 만년필 다이어리 스킨 🖋
 // @namespace    allenslibrary-ink
-// @version      3.2.0
+// @version      3.2.1
 // @description  알렌의서재를 만년필 다이어리 스킨으로 (보기만 바뀌고, 풀이 기록은 그대로 사이트에 저장됨)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
@@ -14,7 +14,7 @@
 (function () {
   const skin = 'ink';
   // ▼ 응원 문구 설정 (사이트에서 문구를 누르면 바꿀 수 있어요)
-  const BANNER_TEXT = "🖋 오늘도 한 줄씩";
+  const BANNER_TEXT = "오늘도 한 줄씩";
   const SHOW_DDAY = false;
   const EXAM = { y: 2027, m: 1, d: 7 };
   // ▲ 응원 문구 설정
@@ -42,7 +42,7 @@
     c = c || loadCfg();
     const t = c.text.trim();
     const s = c.dday ? (t ? t + ' ' : '') + ddayOf(c.exam) : t;
-    return s || '✏️ 응원 문구';
+    return s || '응원 문구';
   }
   function openEditor() {
     let box = document.getElementById('pp-edit');
@@ -134,7 +134,6 @@
   html.skin-ink ::selection { background: #e9dcbf; color: #2b2622; }
   /* ---------- 응원 문구 편집 ---------- */
   #pp-banner { pointer-events: auto; cursor: pointer; }
-  #pp-banner::after { content: " ✏️"; font-size: 11px; opacity: .55; }
   #pp-edit { display: none; position: fixed; top: 52px; left: 50%; transform: translateX(-50%); z-index: 10000; width: min(340px, calc(100vw - 24px));
     background: #fff !important; border: 2px solid #b9ab90 !important; border-radius: 18px !important; padding: 16px !important; box-shadow: 0 10px 30px rgba(0,0,0,.15) !important; text-align: left; }
   #pp-edit, #pp-edit * { font-family: 'Gowun Batang', serif !important; color: #444 !important; line-height: 1.4 !important; }

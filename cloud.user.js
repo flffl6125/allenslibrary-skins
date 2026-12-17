@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         알렌의서재 구름 친구 스킨 ☁️
 // @namespace    allenslibrary-cloud
-// @version      3.3.0
+// @version      3.3.1
 // @description  알렌의서재를 구름 친구 스킨 ☁️으로 (보기만 바뀌고, 풀이 기록은 그대로 사이트에 저장됨)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
@@ -14,7 +14,7 @@
 (function () {
   const skin = 'cloud';
   // ▼ 응원 문구 설정 (스킨 페이지의 '응원 문구 바꾸기'에서 바꿀 수 있어요)
-  const BANNER_TEXT = "☁️ 오늘도 한 문제 냠냠 💙";
+  const BANNER_TEXT = "오늘도 한 문제 냠냠";
   const SHOW_DDAY = false;
   const EXAM = { y: 2027, m: 1, d: 7 };
   // ▲ 응원 문구 설정
@@ -42,7 +42,7 @@
     c = c || loadCfg();
     const t = c.text.trim();
     const s = c.dday ? (t ? t + ' ' : '') + ddayOf(c.exam) : t;
-    return s || '✏️ 응원 문구';
+    return s || '응원 문구';
   }
   function openEditor() {
     let box = document.getElementById('pp-edit');
@@ -123,7 +123,6 @@
   html body .pp-pop.pp-pop .pp-swatch { border: 2px solid #fff !important; border-radius: 50% !important; }
   /* ---------- 응원 문구 편집 ---------- */
   #pp-banner { pointer-events: auto; cursor: pointer; }
-  #pp-banner::after { content: " ✏️"; font-size: 11px; opacity: .55; }
   #pp-edit { display: none; position: fixed; top: 52px; left: 50%; transform: translateX(-50%); z-index: 10000; width: min(340px, calc(100vw - 24px));
     background: #fff !important; border: 2px solid #9fd0f5 !important; border-radius: 18px !important; padding: 16px !important; box-shadow: 0 10px 30px rgba(0,0,0,.15) !important; text-align: left; }
   #pp-edit, #pp-edit * { font-family: 'Jua', 'Gaegu', sans-serif !important; color: #444 !important; line-height: 1.4 !important; }
