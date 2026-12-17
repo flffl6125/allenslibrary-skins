@@ -1,0 +1,214 @@
+// ==UserScript==
+// @name         알렌의서재 핑크 공주 스킨 🎀
+// @namespace    allenslibrary-pink
+// @version      3.3.0
+// @description  알렌의서재를 핑크 + 리본 테마로 (보기만 바뀌고, 풀이 기록은 그대로 사이트에 저장됨)
+// @match        https://www.allenslibrary.com/*
+// @match        https://allenslibrary.com/*
+// @run-at       document-start
+// @grant        none
+// @updateURL    https://raw.githubusercontent.com/flffl6125/allenslibrary-skins/main/pink.user.js
+// @downloadURL  https://raw.githubusercontent.com/flffl6125/allenslibrary-skins/main/pink.user.js
+// ==/UserScript==
+
+(function () {
+  const skin = 'pink';
+  // ▼ 응원 문구 설정 (스킨 페이지의 '응원 문구 바꾸기'에서 바꿀 수 있어요)
+  const BANNER_TEXT = "👑 공주님 오늘도 화이팅 💕";
+  const SHOW_DDAY = false;
+  const EXAM = { y: 2027, m: 1, d: 7 };
+  // ▲ 응원 문구 설정
+  // 사이트에서 바꾼 문구는 이 기기 브라우저에 저장돼요 (스킨이 업데이트돼도 그대로)
+  const CFG_KEY = 'pp-banner-cfg';
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const DEF_EXAM = `${EXAM.y}-${pad2(EXAM.m)}-${pad2(EXAM.d)}`;
+  function loadCfg() {
+    let c = {};
+    try { c = JSON.parse(localStorage.getItem(CFG_KEY) || '{}') || {}; } catch (e) {}
+    return {
+      text: typeof c.text === 'string' ? c.text.slice(0, 40) : BANNER_TEXT,
+      dday: typeof c.dday === 'boolean' ? c.dday : SHOW_DDAY,
+      exam: /^\d{4}-\d{2}-\d{2}$/.test(c.exam || '') ? c.exam : DEF_EXAM,
+    };
+  }
+  function ddayOf(exam) {
+    const [y, m, d] = exam.split('-').map(Number);
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const days = Math.round((new Date(y, m - 1, d) - today) / 86400000);
+    return days > 0 ? 'D-' + days : days === 0 ? 'D-DAY' : 'D+' + (-days);
+  }
+  function bannerText(c) {
+    c = c || loadCfg();
+    const t = c.text.trim();
+    const s = c.dday ? (t ? t + ' ' : '') + ddayOf(c.exam) : t;
+    return s || '✏️ 응원 문구';
+  }
+  function openEditor() {
+    let box = document.getElementById('pp-edit');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'pp-edit';
+      box.setAttribute('role', 'dialog');
+      box.setAttribute('aria-label', '응원 문구 바꾸기');
+      box.innerHTML = '<p class="pp-e-title">응원 문구 바꾸기</p>' +
+        '<input id="pp-e-text" maxlength="40" autocomplete="off" placeholder="예: 오늘도 화이팅">' +
+        '<label class="pp-e-row"><input type="checkbox" id="pp-e-dday"> 뒤에 D-day 붙이기</label>' +
+        '<label class="pp-e-row" id="pp-e-daterow">시험 날짜 <input type="date" id="pp-e-date"></label>' +
+        '<p class="pp-e-prev" id="pp-e-prev"></p>' +
+        '<div class="pp-e-btns"><button type="button" id="pp-e-save">저장</button><button type="button" id="pp-e-reset">기본값</button><button type="button" id="pp-e-close">닫기</button></div>';
+      document.body.appendChild(box);
+      const $ = (id) => box.querySelector('#' + id);
+      const read = () => ({ text: $('pp-e-text').value, dday: $('pp-e-dday').checked, exam: $('pp-e-date').value || DEF_EXAM });
+      const prev = () => { $('pp-e-daterow').style.display = $('pp-e-dday').checked ? '' : 'none'; $('pp-e-prev').textContent = '미리보기: ' + bannerText(read()); };
+      box.addEventListener('input', prev);
+      box.addEventListener('change', prev);
+      $('pp-e-save').addEventListener('click', () => {
+        try { localStorage.setItem(CFG_KEY, JSON.stringify(read())); } catch (e) {}
+        refreshBanner(); box.style.display = 'none';
+      });
+      $('pp-e-reset').addEventListener('click', () => {
+        try { localStorage.removeItem(CFG_KEY); } catch (e) {}
+        fill(); refreshBanner();
+      });
+      $('pp-e-close').addEventListener('click', () => { box.style.display = 'none'; });
+      box.addEventListener('keydown', (e) => { if (e.key === 'Escape') box.style.display = 'none'; if (e.key === 'Enter' && e.target.id === 'pp-e-text') $('pp-e-save').click(); });
+      document.addEventListener('pointerdown', (e) => { if (box.style.display !== 'none' && !box.contains(e.target) && !e.target.closest('#pp-banner')) box.style.display = 'none'; }, true);
+      var fill = () => { const c = loadCfg(); $('pp-e-text').value = c.text; $('pp-e-dday').checked = c.dday; $('pp-e-date').value = c.exam; prev(); };
+      box._fill = fill;
+    }
+    box._fill();
+    box.style.display = 'block';
+    box.querySelector('#pp-e-text').focus();
+  }
+  function refreshBanner() {
+    const bn = document.getElementById('pp-banner');
+    if (bn) { const t = bannerText(); if (bn.textContent !== t) bn.textContent = t; }
+  }
+
+  const CSS = `
+  @import url('https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Jua&display=swap');
+
+  /* ---------- 응원 문구 ---------- */
+  #pp-deco { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 9999; pointer-events: none;
+    display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  #pp-banner { padding: 3px 12px; border-radius: 999px; font-size: 13px; }
+  #pp-deco span { font-size: 22px; animation: ppfloat 3s ease-in-out infinite; }
+  @keyframes ppfloat { 0%,100%{transform:translateY(0) rotate(-8deg)} 50%{transform:translateY(-3px) rotate(8deg)} }
+
+  /* ---------- 핑크 공주 ---------- */
+  html.skin-pink, html.skin-pink body, html.skin-pink #__next, html.skin-pink main { background: linear-gradient(180deg,#fff0f6 0%,#ffe3ef 50%,#ffd6e8 100%) fixed !important; }
+  html.skin-pink body * { font-family: 'Jua', 'Gaegu', sans-serif !important; }
+  html.skin-pink .pp-clear { background-color: transparent !important; }
+  html.skin-pink body main > div, html.skin-pink body main > div.pp-clear { background: rgba(255,255,255,0.75) !important; border-radius: 22px !important; }
+  html.skin-pink table, html.skin-pink td, html.skin-pink th { border-color: #ffb3d1 !important; }
+  html.skin-pink td { background: #fff7fb !important; }
+  html.skin-pink p, html.skin-pink span, html.skin-pink strong, html.skin-pink td { color: #8a2c5b !important; }
+  html.skin-pink strong { color: #e0408a !important; background: linear-gradient(transparent 60%, #ffd1e6 60%) !important; }
+  html.skin-pink p, html.skin-pink td { line-height: 1.6 !important; }
+  html.skin-pink body .pp-choice.pp-choice, html.skin-pink body .pp-choice.pp-choice * { border: none !important; box-shadow: none !important; outline: none !important; }
+  html.skin-pink button, html.skin-pink button *, html.skin-pink a, html.skin-pink a * { color: #d6337a !important; }
+  html.skin-pink button:hover { background-color: #ffe0ee !important; }
+  html.skin-pink button:disabled { opacity: 1 !important; }
+  html.skin-pink body .pp-solid.pp-solid { background: #ffe0ee !important; border: 1.5px solid #ff8fbf !important; }
+  html.skin-pink body .pp-sticky.pp-sticky.pp-sticky { background: #fff0f6 !important; box-shadow: 0 2px 8px rgba(255,143,191,.25) !important; }
+  html.skin-pink body .pp-pop.pp-pop { background: #e0408a !important; border: 2px solid #fff !important; border-radius: 16px !important; box-shadow: 0 6px 18px rgba(214,51,122,.45) !important; }
+  html.skin-pink body .pp-pop.pp-pop, html.skin-pink body .pp-pop.pp-pop * { color: #fff !important; }
+  html.skin-pink body .pp-pop.pp-pop svg path { fill: #fff !important; }
+  html.skin-pink #pp-banner { background: #fff !important; border: 2px solid #ff8fbf !important; color: #d6337a !important; }
+  html.skin-pink ::selection { background: #ff9cc6; color: #fff; }
+
+  /* ---------- 블랙 X ---------- */
+
+  /* 팝업 안 형광펜 색깔 동그라미는 두 스킨 모두 원래 색 유지 */
+  html body .pp-pop.pp-pop button { background-color: transparent !important; border: none !important; border-radius: 50% !important; box-shadow: none !important; }
+  html body .pp-pop.pp-pop .pp-swatch { border: 2px solid #fff !important; border-radius: 50% !important; }
+  /* ---------- 응원 문구 편집 ---------- */
+  #pp-banner { pointer-events: auto; cursor: pointer; }
+  #pp-banner::after { content: " ✏️"; font-size: 11px; opacity: .55; }
+  #pp-edit { display: none; position: fixed; top: 52px; left: 50%; transform: translateX(-50%); z-index: 10000; width: min(340px, calc(100vw - 24px));
+    background: #fff !important; border: 2px solid #ff8fbf !important; border-radius: 18px !important; padding: 16px !important; box-shadow: 0 10px 30px rgba(0,0,0,.15) !important; text-align: left; }
+  #pp-edit, #pp-edit * { font-family: 'Jua', 'Gaegu', sans-serif !important; color: #444 !important; line-height: 1.4 !important; }
+  #pp-edit .pp-e-title { margin: 0 0 10px; font-size: 17px; color: #d6337a !important; }
+  #pp-edit #pp-e-text { width: 100%; box-sizing: border-box; font-size: 16px; padding: 10px 12px; border: 2px solid #ff8fbf !important; border-radius: 12px !important; background: #fff !important; }
+  #pp-edit .pp-e-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 15px; min-height: 36px; }
+  #pp-edit input[type=checkbox] { width: 20px; height: 20px; accent-color: #d6337a; }
+  #pp-edit input[type=date] { font-size: 15px; padding: 6px 8px; border: 2px solid #ff8fbf !important; border-radius: 10px !important; background: #fff !important; }
+  #pp-edit .pp-e-prev { margin: 12px 0 0; font-size: 13px; color: #888 !important; }
+  #pp-edit .pp-e-btns { display: flex; gap: 8px; margin-top: 12px; }
+  #pp-edit button { flex: 1; min-height: 40px; border-radius: 999px !important; border: 2px solid #ff8fbf !important; background: #fff !important; font-size: 15px; cursor: pointer; }
+  #pp-edit #pp-e-save { background: #d6337a !important; border-color: #d6337a !important; color: #fff !important; }
+  
+  `;
+
+  function rgb(s) { return (s.match(/[\d.]+/g) || []).map(Number); }
+  function isClear(s) { const m = rgb(s); return m.length === 4 && m[3] === 0; }
+  function isWhite(s) { const m = rgb(s); return m[0] > 245 && m[1] > 245 && m[2] > 245 && !isClear(s); }
+
+  function tidy() {
+    // 큰 하얀 박스 → 투명, 위에 고정된 메뉴 표시
+    for (const el of document.querySelectorAll('div, section, header, main, aside')) {
+      if (el.closest('#pp-deco') || el.closest('.pp-pop') || el.closest('#pp-edit')) continue;
+      const cs = getComputedStyle(el);
+      if (!el.classList.contains('pp-clear') && !el.classList.contains('pp-wbox') && isWhite(cs.backgroundColor)) el.classList.add(el.offsetWidth > 320 ? 'pp-clear' : 'pp-wbox');
+      if (cs.position === 'sticky' || (cs.position === 'fixed' && el.getBoundingClientRect().top < 5 && el.offsetHeight > 20)) el.classList.add('pp-sticky');
+    }
+    // 색이 칠해진 글씨 버튼(제출하기, 저장, 게시글 작성하기 등)
+    for (const b of document.querySelectorAll('button, a')) {
+      if (b.classList.contains('pp-solid') || b.classList.contains('pp-wbtn') || !b.textContent.trim() || b.closest('.pp-pop') || b.closest('#pp-edit')) continue;
+      const bg = getComputedStyle(b).backgroundColor;
+      if (isWhite(bg)) b.classList.add('pp-wbtn');
+      else if (!isClear(bg)) b.classList.add('pp-solid');
+    }
+    // 보기(선지) 버튼 표시
+    for (const b of document.querySelectorAll('button:disabled, button')) {
+      if (!b.classList.contains('pp-choice') && b.querySelectorAll('p').length >= 2 && b.offsetWidth > 320) b.classList.add('pp-choice');
+    }
+    // 형광펜·지우개 팝업: body 바로 아래 떠 있는 상자
+    for (const p of document.body.children) {
+      const st = p.getAttribute('style') || '';
+      if (!/position:\s*absolute/.test(st) || !/z-index/.test(st)) continue;
+      const box = p.firstElementChild;
+      if (!box || box.classList.contains('pp-pop') || box.querySelectorAll('button').length < 4) continue;
+      box.classList.add('pp-pop');
+      for (const d of box.querySelectorAll('button div, button span')) {
+        const bg = getComputedStyle(d).backgroundColor;
+        if (!isClear(bg) && d.offsetWidth < 40) d.classList.add('pp-swatch');
+      }
+    }
+  }
+
+  function apply() {
+    const h = document.documentElement;
+    if (!h.classList.contains('skin-' + skin)) h.classList.add('skin-' + skin);
+    if (!document.getElementById('pp-skins-style')) {
+      const s = document.createElement('style');
+      s.id = 'pp-skins-style';
+      s.textContent = CSS;
+      (document.head || h).appendChild(s);
+    }
+    if (!document.body) return;
+    if (!document.getElementById('pp-deco')) {
+      const d = document.createElement('div');
+      d.id = 'pp-deco';
+      d.innerHTML = '<span>🎀</span><div id="pp-banner"></div><span style="animation-delay:.5s">🎀</span>';
+      document.body.appendChild(d);
+      const bn = d.querySelector('#pp-banner');
+      bn.textContent = bannerText();
+      bn.title = '눌러서 응원 문구 바꾸기';
+      bn.addEventListener('click', openEditor);
+      setInterval(refreshBanner, 60000);
+    }
+  }
+
+  let queued = false;
+  function schedule() {
+    apply();
+    if (queued) return;
+    queued = true;
+    setTimeout(() => { queued = false; if (document.body) tidy(); }, 150);
+  }
+
+  schedule();
+  new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true });
+})();
