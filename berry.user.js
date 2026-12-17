@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         알렌의서재 딸기 우유 스킨 🍓
 // @namespace    allenslibrary-berry
-// @version      3.3.1
+// @version      3.3.2
 // @description  알렌의서재를 딸기 우유 스킨 🍓으로 (보기만 바뀌고, 풀이 기록은 그대로 사이트에 저장됨)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
@@ -14,7 +14,7 @@
 (function () {
   const skin = 'berry';
   // ▼ 응원 문구 설정 (스킨 페이지의 '응원 문구 바꾸기'에서 바꿀 수 있어요)
-  const BANNER_TEXT = "딸기처럼 상큼하게 한 문제씩!";
+  const BANNER_TEXT = "🍓 딸기처럼 상큼하게 한 문제씩! 🍓";
   const SHOW_DDAY = false;
   const EXAM = { y: 2027, m: 1, d: 7 };
   // ▲ 응원 문구 설정
@@ -41,7 +41,13 @@
   function bannerText(c) {
     c = c || loadCfg();
     const t = c.text.trim();
-    const s = c.dday ? (t ? t + ' ' : '') + ddayOf(c.exam) : t;
+    let s = t;
+    if (c.dday) {
+      // 문구 끝에 이모지가 있으면 D-day를 그 앞에 넣어요 (예: ☁️ 화이팅 D-20 ☁️)
+      const m = t.match(/(\s*(?:\p{Extended_Pictographic}[\uFE0F\u200D\p{Extended_Pictographic}]*)+)$/u);
+      const dd = ddayOf(c.exam);
+      s = !t ? dd : m && m.index > 0 ? t.slice(0, m.index) + ' ' + dd + m[1] : t + ' ' + dd;
+    }
     return s || '응원 문구';
   }
   function openEditor() {
