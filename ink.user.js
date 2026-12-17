@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         알렌의서재 만년필 다이어리 스킨 🖋
 // @namespace    allenslibrary-ink
-// @version      3.3.3
+// @version      3.3.4
 // @description  알렌의서재를 만년필 다이어리 스킨으로 (보기만 바뀌고, 풀이 기록은 그대로 사이트에 저장됨)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
@@ -111,7 +111,7 @@
   /* ---------- 테마 ---------- */
   html.skin-ink, html.skin-ink body, html.skin-ink #__next, html.skin-ink main { background: linear-gradient(180deg,#f6f1e6 0%,#efe8d8 50%,#f6f1e6 100%) fixed !important; }
   html.skin-ink body * { font-family: 'RIDIBatang', 'Gowun Batang', 'Nanum Myeongjo', 'AppleMyungjo', serif !important; }
-  /* 리디바탕은 굵기가 하나뿐이라 획을 살짝 두껍게 */
+  /* 글씨 획을 살짝 두껍게 */
   html.skin-ink body * { -webkit-text-stroke: 0.5px currentColor; }
   html.skin-ink body strong, html.skin-ink body b { -webkit-text-stroke: 0.8px currentColor; }
   html.skin-ink .pp-clear { background-color: transparent !important; }
