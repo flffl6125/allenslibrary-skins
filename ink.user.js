@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         알렌의서재 만년필 다이어리 스킨 🖋
 // @namespace    allenslibrary-ink
-// @version      3.2.3
-// @description  알렌의서재를 만년필 다이어리 스킨으로 (보기만 바뀌고, 풀이 기록은 그대로 사이트에 저장됨)
+// @version      3.3.0
+// @description  알렌의서재를 만년필 다이어리 스킨으로 (글꼴: 리디바탕, 리디주식회사 제공) (보기만 바뀌고, 풀이 기록은 그대로 사이트에 저장됨)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
 // @run-at       document-start
@@ -99,6 +99,8 @@
   const CSS = `
   @import url('https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap');
 
+  @font-face { font-family: 'RIDIBatang'; src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_twelve@1.0/RIDIBatang.woff') format('woff'); font-weight: normal; font-style: normal; font-display: swap; }
+
 
   /* ---------- 응원 문구 ---------- */
   #pp-deco { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 9999; pointer-events: none;
@@ -108,7 +110,7 @@
 
   /* ---------- 테마 ---------- */
   html.skin-ink, html.skin-ink body, html.skin-ink #__next, html.skin-ink main { background: linear-gradient(180deg,#f6f1e6 0%,#efe8d8 50%,#f6f1e6 100%) fixed !important; }
-  html.skin-ink body * { font-family: 'Gowun Batang', 'Nanum Myeongjo', 'AppleMyungjo', serif !important; }
+  html.skin-ink body * { font-family: 'RIDIBatang', 'Gowun Batang', 'Nanum Myeongjo', 'AppleMyungjo', serif !important; }
   html.skin-ink .pp-clear { background-color: transparent !important; }
   html.skin-ink body main > div, html.skin-ink body main > div.pp-clear { background: rgba(255,255,255,0.75) !important; border-radius: 22px !important; }
   html.skin-ink table, html.skin-ink td, html.skin-ink th { border-color: #d9cfbb !important; }
@@ -146,7 +148,7 @@
   #pp-banner { pointer-events: auto; cursor: pointer; }
   #pp-edit { display: none; position: fixed; top: 52px; left: 50%; transform: translateX(-50%); z-index: 10000; width: min(340px, calc(100vw - 24px));
     background: #fff !important; border: 2px solid #b9ab90 !important; border-radius: 18px !important; padding: 16px !important; box-shadow: 0 10px 30px rgba(0,0,0,.15) !important; text-align: left; }
-  #pp-edit, #pp-edit * { font-family: 'Gowun Batang', serif !important; color: #444 !important; line-height: 1.4 !important; }
+  #pp-edit, #pp-edit * { font-family: 'RIDIBatang', 'Gowun Batang', serif !important; color: #444 !important; line-height: 1.4 !important; }
   #pp-edit .pp-e-title { margin: 0 0 10px; font-size: 17px; color: #24406b !important; }
   #pp-edit #pp-e-text { width: 100%; box-sizing: border-box; font-size: 16px; padding: 10px 12px; border: 2px solid #b9ab90 !important; border-radius: 12px !important; background: #fff !important; }
   #pp-edit .pp-e-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 15px; min-height: 36px; }
