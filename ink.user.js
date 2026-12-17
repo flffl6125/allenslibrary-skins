@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         알렌의서재 만년필 다이어리 스킨 🖋
 // @namespace    allenslibrary-ink
-// @version      3.3.2
-// @description  알렌의서재를 만년필 다이어리 스킨으로 (글꼴: 리디바탕, 리디주식회사 제공) (보기만 바뀌고, 풀이 기록은 그대로 사이트에 저장됨)
+// @version      3.3.3
+// @description  알렌의서재를 만년필 다이어리 스킨으로 (보기만 바뀌고, 풀이 기록은 그대로 사이트에 저장됨)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
 // @run-at       document-start
