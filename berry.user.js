@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         알렌의서재 딸기 우유 스킨 🍓
 // @namespace    allenslibrary-berry
-// @version      3.3.2
+// @version      3.3.3
 // @description  알렌의서재를 딸기 우유 스킨 🍓으로 (보기만 바뀌고, 풀이 기록은 그대로 사이트에 저장됨)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
@@ -20,13 +20,15 @@
   // ▲ 응원 문구 설정
   // 사이트에서 바꾼 문구는 이 기기 브라우저에 저장돼요 (스킨이 업데이트돼도 그대로)
   const CFG_KEY = 'pp-banner-cfg';
+  const OLD_DEFAULTS = ["☁️ 브리야하이하", "브리야하이하", "☁️ 브리야하이하 ☁️", "👑 공주님 오늘도 화이팅 💕", "공주님 오늘도 화이팅", "☁️ 오늘도 한 문제 냠냠 💙", "오늘도 한 문제 냠냠", "☁️ 오늘도 한 문제 냠냠 ☁️", "🍓 딸기처럼 상큼하게 한 문제씩!", "딸기처럼 상큼하게 한 문제씩!", "🍓 딸기처럼 상큼하게 한 문제씩! 🍓", "🖋 오늘도 한 줄씩", "오늘도 한 줄씩"];
   const pad2 = (n) => String(n).padStart(2, '0');
   const DEF_EXAM = `${EXAM.y}-${pad2(EXAM.m)}-${pad2(EXAM.d)}`;
   function loadCfg() {
     let c = {};
     try { c = JSON.parse(localStorage.getItem(CFG_KEY) || '{}') || {}; } catch (e) {}
     return {
-      text: typeof c.text === 'string' ? c.text.slice(0, 40) : BANNER_TEXT,
+      // 예전 기본 문구 그대로 저장된 건 새 기본 문구를 따라가요
+      text: typeof c.text === 'string' && !OLD_DEFAULTS.includes(c.text.trim()) ? c.text.slice(0, 40) : BANNER_TEXT,
       dday: typeof c.dday === 'boolean' ? c.dday : SHOW_DDAY,
       exam: /^\d{4}-\d{2}-\d{2}$/.test(c.exam || '') ? c.exam : DEF_EXAM,
     };
@@ -70,7 +72,9 @@
       box.addEventListener('input', prev);
       box.addEventListener('change', prev);
       $('pp-e-save').addEventListener('click', () => {
-        try { localStorage.setItem(CFG_KEY, JSON.stringify(read())); } catch (e) {}
+        const v = read();
+        if (v.text.trim() === BANNER_TEXT) delete v.text; // 기본 문구 그대로면 저장 안 함 → 기본 문구가 바뀌면 따라감
+        try { localStorage.setItem(CFG_KEY, JSON.stringify(v)); } catch (e) {}
         refreshBanner(); box.style.display = 'none';
       });
       $('pp-e-reset').addEventListener('click', () => {
