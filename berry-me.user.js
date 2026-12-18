@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         알렌의서재 딸기 우유 스킨 (내 전용)
 // @namespace    allenslibrary-berry-me
-// @version      1.9.12
+// @version      1.10.0
 // @description  스킨 + 문제별 타이머 · 계산기 · 문제 위 필기 · 스와이프 (개인용)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
@@ -286,7 +286,7 @@
   // ---------- 문제별 타이머 (이 기기에 문제마다 따로 저장) ----------
   const T_KEY = 'ck-timer-v1';
   let tState = {}; try { tState = JSON.parse(localStorage.getItem(T_KEY) || '{}') || {}; } catch (e) {}
-  let tPaused = false, tLastSave = 0, tCur = '', tSince = 0, tSeen = 0, tSeenS = 0;
+  let tPaused = false, tTick = 0, tAcc = 0, tLastSave = 0, tCur = '', tSince = 0, tSeen = 0, tSeenS = 0;
   const tSave = () => { try {
     const keys = Object.keys(tState);
     if (keys.length > 3000) keys.sort((a, b) => (tState[a].t || 0) - (tState[b].t || 0)).slice(0, keys.length - 3000).forEach(k => delete tState[k]);
@@ -294,8 +294,11 @@
   } catch (e) {} };
   const tFmt = (sec) => sec < 60 ? sec + '초' : Math.floor(sec / 60) + '분 ' + String(sec % 60).padStart(2, '0') + '초';
   function tProblem() {
-    const m = location.pathname.match(/\/exam\/(\d+)\/problem\/(\d+)/);
-    return m ? { key: m[1] + ':' + m[2], n: m[2] } : null;
+    let m = location.pathname.match(/\/exam\/(\d+)\/problem\/(\d+)/);
+    if (m) return { key: m[1] + ':' + m[2], n: m[2] };
+    // 단원별 문제·오늘의 문제 풀기 화면도 문제마다 따로 재요 (다시 보기 화면은 제외)
+    m = location.pathname.match(/\/study\/(?:chapter|today)\/\d+\/problem\/(\d+)(?!\d)/);
+    return m ? { key: 's:' + m[1], n: '' } : null;
   }
   // 사이트는 보기를 고르는 순간 '정답/오답입니다' 글씨를 숨겨서 미리 넣어 둬요.
   // 그래서 '정답 확인'을 누른 순간(=해설이 열려 '해설 닫기' 버튼이 생긴 상태)을 풀이 끝으로 봐요.
@@ -319,7 +322,7 @@
     el.classList.add('on');
     const sec = rec ? rec.s : 0;
     const cmp = ckLevel() >= 2;
-    el.textContent = '⏱' + (cmp ? '' : pr.n + '번 ') + (rec && rec.done && !sec ? '–' : (cmp ? tShort(sec) : tFmt(sec)) + (rec && rec.done ? '✓' : tPaused ? '⏸' : ''));
+    el.textContent = '⏱' + (cmp || !pr.n ? '' : pr.n + '번 ') + (rec && rec.done && !sec ? '–' : (cmp ? tShort(sec) : tFmt(sec)) + (rec && rec.done ? '✓' : tPaused ? '⏸' : ''));
     el.classList.toggle('warn', sec >= 60 && sec < 120);
     el.classList.toggle('long', sec >= 120);
     el.classList.toggle('done', !!(rec && rec.done));
@@ -431,7 +434,7 @@
   // 필기 버튼을 누르면 '필기 모드'가 켜지고, 문제 화면 위에 투명한 종이가 덮여요.
   // 끄면 필기는 그대로 보이고 선지는 원래처럼 누를 수 있어요.
   const M_MAX = 10000, HL = '#ffd400', HL_A = 0.42, MAXPX = 12e6;
-  let mKey = '', mTool = '#222', mDraw = null, mPen = false, mSaveT = 0, mDirty = false;
+  let mKey = '', mTool = '#222', mDraw = null, mPen = (() => { try { return localStorage.getItem('ck-pen-used') === '1'; } catch (e) { return false; } })(), mSaveT = 0, mDirty = false;
   let mStrokes = [], mBase = null, mS = 1, mScroll = null;
   // 펜 굵기: 가늘게 0.8 · 보통 1.35 · 굵게 2.1 (예전 굵기 = 1). 고른 굵기는 기억해요.
   const SIZES = [0.8, 1.35, 2.1], PEN_W = 2.4;
@@ -496,6 +499,30 @@
     });
   }
 
+  // 화면 폭이 바뀌면(아이패드 가로↔세로) 문제 글이 옆으로 움직여요. 저장할 때 문제 첫 글줄 위치를 같이 적어 두고,
+  // 폭이 다른 화면에서 열면 그 글줄이 움직인 만큼 필기도 옮겨요. (같은 폭이면 아무것도 안 바꿔요)
+  // want: 저장해 둔 글줄 {t 앞부분, n 길이, g 태그} 찾기 / near: 필기에서 가장 가까운 글줄 고르기 (문서 좌표)
+  function ovAnchor(want, near) {
+    let best = null, bd = Infinity;
+    for (const el of document.querySelectorAll('p, li, h1, h2, h3, h4, span, div, label, td')) {
+      if (el.children.length > 3 || el.closest('#pp-deco, #ck-tools, #ck-calc, #ck-memo, #ck-swipe, .pp-pager')) continue;
+      const t = (el.textContent || '').replace(/\s+/g, ' ').trim();
+      if (want ? (t.length !== want.n || el.tagName !== want.g || !t.startsWith(want.t)) : t.length < 8) continue;
+      const r = el.getBoundingClientRect(); if (!r.width || !r.height) continue;
+      const a = { t: t.slice(0, 40), n: t.length, g: el.tagName, x: r.left + scrollX, y: r.top + scrollY };
+      if (want) return a;
+      const dx = Math.max(a.x - near.x, 0, near.x - (a.x + r.width)), dy = Math.max(a.y - near.y, 0, near.y - (a.y + r.height));
+      const dd = dx * dx + dy * dy + r.width * r.height * 1e-4; // 같은 거리면 작은(안쪽) 글줄
+      if (dd < bd) { bd = dd; best = a; }
+    }
+    return best;
+  }
+  const ovW = () => document.documentElement.clientWidth || innerWidth;
+  function ovOff() {
+    const b = mBase; if (!b || !b.a || !b.a.n || !b.W || Math.abs(b.W - ovW()) < 8) return { x: 0, y: 0 };
+    if (!b.off) { const now = ovAnchor(b.a); if (!now) return { x: 0, y: 0 }; b.off = { x: now.x - b.a.x, y: now.y - b.a.y }; }
+    return b.off;
+  }
   const ovCv = () => document.getElementById('ck-ov');
   const ovHl = () => document.getElementById('ck-ovhl');
   // 종이 크기 = 문서 전체 크기 (아주 긴 문제면 해상도를 조금 낮춰서 메모리 보호)
@@ -545,14 +572,28 @@
   function ovRedraw() {
     const cv = ovCv(); if (!cv) return;
     const ctx = cv.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
-    if (mBase) { const r = mS / (mBase.S || 1); ctx.drawImage(mBase.img, mBase.x * r, mBase.y * r, mBase.img.width * r, mBase.img.height * r); }
+    if (mBase) { const r = mS / (mBase.S || 1), o = ovOff(); ctx.drawImage(mBase.img, mBase.x * r + o.x * mS, mBase.y * r + o.y * mS, mBase.img.width * r, mBase.img.height * r); }
     for (const st of mStrokes) ovDrawStroke(ctx, st);
   }
   const ovMark = () => { const b = document.getElementById('ck-memo-btn'); if (b) b.classList.toggle('has', !!mKey && ovHasInk()); };
   const ovHasInk = () => { let ink = !!mBase; for (const st of mStrokes) { if (st.tool === 'clear') ink = false; else if (st.tool !== 'erase') ink = true; } return ink; };
+  // 저장할 때 종이 전체 대신 필기가 있을 수 있는 칸만 읽어요 (긴 문제에서 빨라요)
+  function ovInkBox() {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    const add = (a, b, c, d) => { x0 = Math.min(x0, a); y0 = Math.min(y0, b); x1 = Math.max(x1, c); y1 = Math.max(y1, d); };
+    let from = 0; mStrokes.forEach((st, i) => { if (st.tool === 'clear') from = i + 1; });
+    if (mBase && !from) { const r = mS / (mBase.S || 1), o = ovOff(), bx = mBase.x * r + o.x * mS, by = mBase.y * r + o.y * mS; add(bx, by, bx + mBase.img.width * r, by + mBase.img.height * r); }
+    for (const st of mStrokes.slice(from)) {
+      if (st.tool === 'erase' || st.tool === 'clear') continue;
+      const pad = (st.tool === 'hl' ? 9 : PEN_W * (st.w || 1)) + 3;
+      for (const q of st.pts) add((q.x - pad) * mS, (q.y - pad) * mS, (q.x + pad) * mS, (q.y + pad) * mS);
+    }
+    return x1 < x0 ? null : { x: Math.max(0, Math.floor(x0)), y: Math.max(0, Math.floor(y0)), x1: Math.ceil(x1), y1: Math.ceil(y1) };
+  }
   function ovCrop(cv) {
-    const w = cv.width, h = cv.height; if (!w || !h) return null;
-    const px = new Uint32Array(cv.getContext('2d').getImageData(0, 0, w, h).data.buffer);
+    const bx = ovInkBox(); if (!bx) return null;
+    const X = bx.x, Y = bx.y, w = Math.min(cv.width, bx.x1) - X, h = Math.min(cv.height, bx.y1) - Y; if (w <= 0 || h <= 0) return null;
+    const px = new Uint32Array(cv.getContext('2d').getImageData(X, Y, w, h).data.buffer);
     let x0 = w, y0 = h, x1 = -1, y1 = -1;
     for (let y = 0; y < h; y++) {
       const row = y * w; let any = false;
@@ -563,19 +604,44 @@
     }
     if (x1 < 0) return null;
     const c = document.createElement('canvas'); c.width = x1 - x0 + 1; c.height = y1 - y0 + 1;
-    c.getContext('2d').drawImage(cv, x0, y0, c.width, c.height, 0, 0, c.width, c.height);
-    return { c, x: x0, y: y0 };
+    c.getContext('2d').drawImage(cv, X + x0, Y + y0, c.width, c.height, 0, 0, c.width, c.height);
+    return { c, x: X + x0, y: Y + y0 };
   }
-  function mSave() {
+  // now=true: 사파리를 닫거나 다른 페이지로 넘어갈 때 — 기다리지 않고 바로 그림을 만들어 저장해요
+  function mSave(now) {
     const cv = ovCv(); if (!cv || !mKey || !mDirty) return;
     mDirty = false;
     const key = mKey, S = mS; let cr = null;
-    if (ovHasInk()) { try { cr = ovCrop(cv); } catch (e) { return; } }
+    if (ovHasInk()) { try { cr = ovCrop(cv); } catch (e) { mDirty = true; return; } }
+    const t = Date.now(), meta = cr ? { W: ovW(), a: ovAnchor(null, { x: (cr.x + cr.c.width / 2) / S, y: cr.y / S }) } : null;
+    let blobNow = null;
+    if (now) {
+      // 페이지가 닫히는 중: 기기 저장소(IndexedDB)는 끝나기 전에 끊길 수 있어서, 바로 써지는 임시 칸에도 적어 두고 다음에 옮겨요
+      try {
+        const u = cr ? cr.c.toDataURL('image/png') : '';
+        localStorage.setItem('ck-ov-pend', JSON.stringify({ k: key, t, u, x: cr && cr.x, y: cr && cr.y, S, W: meta && meta.W, a: meta && meta.a }));
+        if (u) blobNow = mBlob(u);
+      } catch (e) {}
+    }
     mDb().then((db) => {
       if (!cr) return mReq(db.transaction('memos', 'readwrite').objectStore('memos').delete(key));
-      return new Promise((res) => cr.c.toBlob(res, 'image/png')).then((blob) => blob && mPut(db, { k: key, t: Date.now(), x: cr.x, y: cr.y, S, blob })).then(() => mTrim(db));
-    }).catch(() => {});
+      return (blobNow ? Promise.resolve(blobNow) : new Promise((res) => cr.c.toBlob(res, 'image/png'))).then((blob) => blob && mPut(db, { k: key, t, x: cr.x, y: cr.y, S, blob, W: meta.W, a: meta.a })).then(() => mTrim(db));
+    }).then(() => { try { const pd = JSON.parse(localStorage.getItem('ck-ov-pend') || 'null'); if (pd && pd.k === key && pd.t === t) localStorage.removeItem('ck-ov-pend'); } catch (e) {} }).catch(() => {});
   }
+  function mBlob(u) { const b = atob(u.slice(u.indexOf(',') + 1)), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return new Blob([a], { type: 'image/png' }); }
+  // 지난번에 닫히면서 임시 칸에만 적힌 필기가 있으면 기기 저장소로 옮겨요
+  async function mPend(db) {
+    let pd = null; try { pd = JSON.parse(localStorage.getItem('ck-ov-pend') || 'null'); } catch (e) {}
+    if (!pd || !pd.k) return;
+    const st = () => db.transaction('memos', 'readwrite').objectStore('memos');
+    const cur = await mReq(st().get(pd.k));
+    if (!cur || (cur.t || 0) < pd.t) {
+      if (pd.u) await mPut(db, { k: pd.k, t: pd.t, x: pd.x, y: pd.y, S: pd.S, blob: mBlob(pd.u), W: pd.W, a: pd.a });
+      else await mReq(st().delete(pd.k));
+    }
+    try { localStorage.removeItem('ck-ov-pend'); } catch (e) {}
+  }
+  const mFlush = () => { clearTimeout(mSaveT); mSave(true); };
   const mSaveSoon = () => { ovMark(); mDirty = true; clearTimeout(mSaveT); mSaveT = setTimeout(mSave, 1500); };
   function mLoad(key) {
     const cv = ovCv(); if (!cv) return;
@@ -586,6 +652,7 @@
     if (!key) return;
     const legacy = mLegacyKey();
     mDb().then(async (db) => {
+      try { await mPend(db); } catch (e) {}
       let v = await mReq(db.transaction('memos').objectStore('memos').get(key));
       if (!v && legacy) {
         const old = await mReq(db.transaction('memos').objectStore('memos').get(legacy));
@@ -595,7 +662,7 @@
     }).then((v) => {
       if (!v || !v.blob || mKey !== key) return;
       const url = URL.createObjectURL(v.blob), img = new Image();
-      img.onload = () => { URL.revokeObjectURL(url); if (mKey !== key) return; mBase = { img, x: v.x || 0, y: v.y || 0, S: v.S || 1 }; ovRedraw(); ovMark(); };
+      img.onload = () => { URL.revokeObjectURL(url); if (mKey !== key) return; mBase = { img, x: v.x || 0, y: v.y || 0, S: v.S || 1, W: v.W || 0, a: v.a || null }; ovRedraw(); ovMark(); };
       img.src = url;
     }).catch(() => {});
   }
@@ -645,7 +712,7 @@
     };
     const pt = (e) => ({ x: e.clientX + scrollX, y: e.clientY + scrollY, p: e.pressure || 0.5 });
     cv.addEventListener('pointerdown', (e) => {
-      if (e.pointerType === 'pen') mPen = true;
+      if (e.pointerType === 'pen' && !mPen) { mPen = true; try { localStorage.setItem('ck-pen-used', '1'); } catch (er) {} }
       if (e.pointerType === 'touch' && mPen) { mScroll = { id: e.pointerId, y: e.clientY, x: e.clientX }; return; } // 펜슬을 쓰면 손가락은 스크롤
       e.preventDefault(); ovFit();
       try { cv.setPointerCapture(e.pointerId); } catch (er) {}
@@ -690,8 +757,13 @@
     setInterval(() => {
       const k = mKeyNow();
       if (k !== mKey && !mDraw) mLoad(k);
-      else if (k && !mDraw) ovFit();
+      else if (k && !mDraw) {
+        ovFit();
+        const b = mBase; if (b && b.a && b.W && !b.off && Math.abs(b.W - ovW()) >= 8 && b.a.n && ovAnchor(b.a)) ovRedraw();
+      }
     }, 700);
+    addEventListener('pagehide', mFlush);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') mFlush(); });
     mLoad(mKeyNow());
   }
 
@@ -732,6 +804,10 @@
     const t = e.target;
     if (t.closest && t.closest('input, textarea, select, [contenteditable], #ck-calc, #ck-memo, #pp-edit, #ck-ov.on')) return;
     if (window.getSelection && String(getSelection()).length) return;
+    // 옆으로 밀어서 보는 넓은 표·그림 위에서는 문제를 넘기지 않아요
+    for (let el = t; el && el.nodeType === 1 && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+      if (el.scrollWidth > el.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(el).overflowX)) return;
+    }
     const p = e.touches[0]; sw = { x: p.clientX, y: p.clientY, t: Date.now() };
   }, { capture: true, passive: true });
   document.addEventListener('touchmove', (e) => { if (sw && e.touches.length !== 1) sw = null; }, { capture: true, passive: true });
@@ -888,21 +964,23 @@
     const pr = tProblem();
     if (pr) {
       const rec = tState[pr.key] || (tState[pr.key] = { s: 0 });
-      if (pr.key !== tCur) { tCur = pr.key; tSince = Date.now(); tSeen = 0; }
+      if (pr.key !== tCur) { tCur = pr.key; tSince = Date.now(); tSeen = 0; tTick = 0; tAcc = 0; }
       // 문제를 옮긴 직후엔 이전 문제 화면이 잠깐 남아 있을 수 있어서, 2초 지난 뒤 두 번 연속 보일 때만 '풀이 끝'으로 봐요
       if (tAnswered()) { if (!tSeen) tSeenS = rec.s; tSeen++; } else tSeen = 0;
       if (!rec.done && tSeen >= 2 && Date.now() - tSince > 2000) { rec.done = true; rec.s = tSeenS; tSave(); }
       if (!rec.done && !tPaused && document.visibilityState === 'visible') {
-        rec.s += 1; rec.t = Date.now();
+        // 실제 흐른 시간으로 재요 (사파리가 타이머를 늦게 돌려도 안 밀리게, 한 번에 최대 3초까지만)
+        const now = Date.now(); tAcc += tTick ? Math.min(now - tTick, 3000) : 1000; tTick = now;
+        const add = Math.floor(tAcc / 1000); tAcc -= add * 1000; rec.s += add; rec.t = now;
         if (Date.now() - tLastSave > 5000) { tLastSave = Date.now(); tSave(); }
-      }
+      } else tTick = 0;
     }
     const mb = document.getElementById('ck-memo');
     if (mb && mb.classList.contains('open') && mKeyNow() !== mKey && !mDraw) { clearTimeout(mSaveT); mSave(); mLoad(mKeyNow()); }
     tRender(el, pr);
     ckPlace();
   }, 1000);
-  addEventListener('pagehide', () => { tSave(); const mb = document.getElementById('ck-memo'); if (mb && mb.classList.contains('open')) mSave(); });
+  addEventListener('pagehide', () => { tSave(); }); // 필기는 필기 쪽에서 바로 저장해요
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') tSave(); });
 
   let queued = false;
@@ -923,6 +1001,7 @@
     (document.head || document.documentElement).appendChild(st);
     const isNum = (t) => /^\s*(\/|\d+\s*\/\s*\d+)\s*$/.test(t || '');
     function mark() {
+      if (document.querySelector('.pp-pager')) return; // 이미 찾았으면 페이지 전체를 다시 훑지 않아요
       for (const el of document.querySelectorAll('p, span, div')) {
         if (el.children.length || !isNum(el.textContent) || el.closest('#pp-deco, #ck-calc, #ck-memo, .pp-pager')) continue;
         // 숫자 칸에서 위로 올라가며, 앞뒤 화살표(링크·버튼)를 함께 감싼 가장 바깥 작은 묶음을 찾아요
