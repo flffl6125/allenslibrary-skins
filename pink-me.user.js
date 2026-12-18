@@ -490,7 +490,8 @@
   }
   function mSave() {
     const cv = mCv(); if (!cv || !mKey) return;
-    const key = mKey, cr = mInk ? mCrop(cv) : null;
+    const key = mKey; let cr = null;
+    if (mInk) { try { cr = mCrop(cv); } catch (e) { return; } }
     mDb().then((db) => {
       if (!cr) return mReq(db.transaction('memos', 'readwrite').objectStore('memos').delete(key));
       return new Promise((res) => cr.c.toBlob(res, 'image/png')).then((blob) => blob && mPut(db, { k: key, t: Date.now(), x: cr.x, y: cr.y, blob })).then(() => mTrim(db));
