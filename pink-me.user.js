@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         알렌의서재 핑크 공주 스킨 (내 전용)
 // @namespace    allenslibrary-pink-me
-// @version      1.9.2
+// @version      1.9.3
 // @description  스킨 + 문제별 타이머 · 계산기 · 문제 위 필기 · 스와이프 (개인용)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
@@ -196,18 +196,19 @@
   #ck-ov.hide { display: none; }
   #ck-ovhl { position: fixed; left: 0; top: 0; z-index: 9001; pointer-events: none; opacity: .42; mix-blend-mode: multiply; }
   #ck-memo { display: none; position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 10000;
-    max-width: calc(100vw - 16px); align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px;
+    width: max-content !important; max-width: calc(100vw - 16px) !important; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px 10px;
     background: #fff !important; border: 2px solid #ff8fbf !important; border-radius: 20px !important; padding: 8px 10px !important;
     box-shadow: 0 8px 24px rgba(0,0,0,.18) !important; box-sizing: border-box; }
-  #ck-memo.open { display: flex; }
-  #ck-memo button { min-height: 36px; padding: 0 11px; border-radius: 14px !important; border: 2px solid #ff8fbf !important;
+  #ck-memo.open { display: flex !important; flex-direction: row !important; height: auto !important; min-height: 0 !important; }
+  #ck-memo button { min-height: 36px; padding: 0 10px; border-radius: 14px !important; border: 2px solid #ff8fbf !important;
     background: #fff !important; color: #444 !important; font-size: 14px; cursor: pointer; }
   #ck-memo button.on { background: #fff0f6 !important; border-color: #d6337a !important; color: #d6337a !important; }
   #ck-memo .cm-dot { width: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
   #ck-memo .cm-dot i { width: 16px; height: 16px; border-radius: 50%; display: block; }
   #ck-memo .cm-hlb { width: auto; padding: 0 10px; display: inline-flex; align-items: center; gap: 5px; }
   #ck-memo .cm-hlb i { width: 18px; height: 10px; border-radius: 3px; display: block; }
-  #ck-memo .cm-sz { width: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+  #ck-memo .cm-g { display: inline-flex !important; flex-direction: row !important; flex-wrap: nowrap !important; gap: 4px; align-items: center; width: auto !important; flex: none !important; margin: 0 !important; padding: 0 !important; background: none !important; border: 0 !important; box-shadow: none !important; }
+  #ck-memo .cm-sz { width: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
   #ck-memo .cm-sz i { display: block; border-radius: 50%; background: #444; }
   #ck-memo .cm-sz.on i { background: #d6337a; }
   #ck-memo-btn { position: relative; }
@@ -601,11 +602,13 @@
     const box = document.createElement('div'); box.id = 'ck-memo';
     box.setAttribute('role', 'toolbar'); box.setAttribute('aria-label', '필기 도구');
     const cols = [['#222', '검정'], ['#e0404f', '빨강'], ['#1d66e9', '파랑']];
-    box.innerHTML = cols.map(([c, n], i) => '<button type="button" class="cm-dot' + (i ? '' : ' on') + '" data-c="' + c + '" aria-label="' + n + ' 펜"><i style="background:' + c + '"></i></button>').join('') +
-      '<button type="button" class="cm-dot cm-hlb" data-c="hl" aria-label="형광펜"><i style="background:' + HL + '"></i>형광펜</button>' +
-      SIZES.map((z, i) => '<button type="button" class="cm-sz' + (z === mSize ? ' on' : '') + '" data-z="' + z + '" aria-label="펜 굵기 ' + ['가늘게', '보통', '굵게'][i] + '"><i style="width:' + [4, 7, 11][i] + 'px;height:' + [4, 7, 11][i] + 'px"></i></button>').join('') +
-      '<button type="button" data-a="erase">지우개</button><button type="button" data-a="undo">되돌리기</button><button type="button" data-a="clear">다 지우기</button>' +
-      '<button type="button" class="cm-end" data-a="close">필기 끝</button>';
+    // 묶음 단위로 줄바꿈: [펜 색 + 형광펜] [굵기 3개] [지우개·되돌리기·다 지우기] [필기 끝]
+    box.innerHTML =
+      '<span class="cm-g">' + cols.map(([c, n], i) => '<button type="button" class="cm-dot' + (i ? '' : ' on') + '" data-c="' + c + '" aria-label="' + n + ' 펜"><i style="background:' + c + '"></i></button>').join('') +
+      '<button type="button" class="cm-dot cm-hlb" data-c="hl" aria-label="형광펜"><i style="background:' + HL + '"></i>형광펜</button></span>' +
+      '<span class="cm-g">' + SIZES.map((z, i) => '<button type="button" class="cm-sz' + (z === mSize ? ' on' : '') + '" data-z="' + z + '" aria-label="펜 굵기 ' + ['가늘게', '보통', '굵게'][i] + '"><i style="width:' + [4, 7, 11][i] + 'px;height:' + [4, 7, 11][i] + 'px"></i></button>').join('') + '</span>' +
+      '<span class="cm-g"><button type="button" data-a="erase">지우개</button><button type="button" data-a="undo">되돌리기</button><button type="button" data-a="clear">다 지우기</button></span>' +
+      '<span class="cm-g"><button type="button" class="cm-end" data-a="close">필기 끝</button></span>';
     document.body.appendChild(box);
     const ctx = cv.getContext('2d'), hctx = hl.getContext('2d');
     box.addEventListener('click', (e) => {
