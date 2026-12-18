@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         알렌의서재 만년필 다이어리 스킨 (내 전용)
 // @namespace    allenslibrary-ink-me
-// @version      1.8.0
+// @version      1.8.1
 // @description  만년필 다이어리 스킨 + 문제별 타이머 · 계산기 · 손글씨 메모 (개인용)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
@@ -163,11 +163,19 @@
   #pp-edit #pp-e-save { background: #24406b !important; border-color: #24406b !important; color: #fff !important; }
   
   /* ---------- 문제별 타이머 · 계산기 · 메모 ---------- */
+  #pp-deco { width: max-content !important; max-width: none !important; flex-wrap: nowrap !important; }
+  #pp-deco > * { flex-shrink: 0 !important; }
   #pp-deco #ck-tools { display: flex; align-items: center; gap: 3px; pointer-events: none; margin-left: 2px; }
   #pp-deco #ck-tools #ck-timer { order: 3; }
   #pp-deco #ck-tools #ck-today { order: 4; cursor: default; }
   #pp-deco #ck-tools #ck-today.on { display: inline-flex; }
   #pp-deco.ck-tight > :not(#pp-banner):not(#ck-tools) { display: none !important; }
+  #pp-deco.ck-t2 #ck-tools { gap: 2px; }
+  #pp-deco.ck-t2 #ck-tools #ck-timer, #pp-deco.ck-t2 #ck-tools #ck-today { padding: 1px 4px !important; font-size: 12px !important; }
+  #pp-deco.ck-t2 #ck-tools .ck-ibtn { padding: 2px 3px !important; }
+  #pp-deco.ck-t4 #ck-tools #ck-today { display: none !important; }
+  #pp-deco.ck-t5 #pp-banner { overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important; }
+  #pp-deco.ck-t3 #pp-banner { font-size: 11px !important; padding: 2px 8px !important; letter-spacing: -0.3px !important; }
   #pp-deco #ck-tools #ck-timer, #pp-deco #ck-tools #ck-today, #pp-deco #ck-tools .ck-ibtn { pointer-events: auto; cursor: pointer; display: none; align-items: center; gap: 2px; margin: 0;
     width: auto; height: auto; background-image: none; animation: none; transform: none;
     padding: 2px 5px; border-radius: 6px !important; font-size: 13px; letter-spacing: -0.2px; background: #fff !important; border: 2px solid #b9ab90 !important; color: #24406b !important;
@@ -282,6 +290,9 @@
   }
 
 
+  // 공간이 좁을 때 줄이는 단계: 0 보통 · 1 양옆 장식 숨김 · 2 타이머·오늘 글자 줄임 · 3 응원 문구 글씨 작게 · 4 '오늘 N문제' 숨김 · 5 응원 문구 끝을 … 로 줄임
+  const ckLevel = () => { const d = document.getElementById('pp-deco'); return d ? +(d.dataset.ckTight || 0) : 0; };
+  const tShort = (s) => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   // ---------- 문제별 타이머 (이 기기에 문제마다 따로 저장) ----------
   const T_KEY = 'ck-timer-v1';
   let tState = {}; try { tState = JSON.parse(localStorage.getItem(T_KEY) || '{}') || {}; } catch (e) {}
@@ -317,7 +328,8 @@
     if (!pr) { el.classList.remove('on'); return; }
     el.classList.add('on');
     const sec = rec ? rec.s : 0;
-    el.textContent = '⏱' + pr.n + '번 ' + (rec && rec.done && !sec ? '–' : tFmt(sec) + (rec && rec.done ? '✓' : tPaused ? '⏸' : ''));
+    const cmp = ckLevel() >= 2;
+    el.textContent = '⏱' + (cmp ? '' : pr.n + '번 ') + (rec && rec.done && !sec ? '–' : (cmp ? tShort(sec) : tFmt(sec)) + (rec && rec.done ? '✓' : tPaused ? '⏸' : ''));
     el.classList.toggle('warn', sec >= 60 && sec < 120);
     el.classList.toggle('long', sec >= 120);
     el.classList.toggle('done', !!(rec && rec.done));
@@ -672,7 +684,7 @@
   let ckPlaceN = 0, ckPath = '', ckW = 0, ckX = null;
   function ckPlace(force) {
     const tools = document.getElementById('ck-tools'), deco = document.getElementById('pp-deco'); if (!tools || !deco) return;
-    if (location.pathname !== ckPath || innerWidth !== ckW) { if (innerWidth !== ckW) { ckX = null; deco.classList.remove('ck-tight'); } ckPath = location.pathname; ckW = innerWidth; ckPlaceN = 0; }
+    if (location.pathname !== ckPath || innerWidth !== ckW) { if (innerWidth !== ckW) { ckX = null; deco.classList.remove('ck-tight', 'ck-t2', 'ck-t3', 'ck-t4', 'ck-t5'); deco.dataset.ckTight = 0; const bn0 = document.getElementById('pp-banner'); if (bn0) bn0.style.maxWidth = ''; const te = document.getElementById('ck-timer'); if (te) tRender(te, tProblem()); tdText(); } ckPath = location.pathname; ckW = innerWidth; ckPlaceN = 0; }
     ckPlaceN++;
     // 페이지를 옮기거나 화면 폭이 바뀐 뒤 처음 몇 초 동안만, 맨 위에 있을 때 자리를 잡고 그다음엔 고정 (스크롤해도 안 움직임)
     if (!force && (scrollY > 5 || (ckPlaceN > 6 && tools.classList.contains('placed')))) return;
@@ -689,7 +701,13 @@
     if (ckX !== null && ckX >= lo && ckX <= Math.max(lo, hi) && over(ckX) === 0) best = ckX; // 지금 자리가 괜찮으면 그대로
     else for (const x of order) { const o = over(x); if (o === 0) { best = x; break; } if (o < bo) { bo = o; best = x; } }
     // 버튼과 겹칠 수밖에 없으면 응원 문구 양옆 장식(캐릭터 등)을 숨겨서 폭을 줄이고 다시 계산
-    if (over(best) >= 20 && !deco.classList.contains('ck-tight')) { deco.classList.add('ck-tight'); ckX = null; return ckPlace(true); }
+    if (over(best) >= 20 && ckLevel() < 5) {
+      const lv = ckLevel() + 1; deco.dataset.ckTight = lv;
+      deco.classList.add('ck-tight'); deco.classList.toggle('ck-t2', lv >= 2); deco.classList.toggle('ck-t3', lv >= 3); deco.classList.toggle('ck-t4', lv >= 4); deco.classList.toggle('ck-t5', lv >= 5);
+      if (lv >= 5) { const bn = document.getElementById('pp-banner'); if (bn) bn.style.maxWidth = Math.max(70, bn.getBoundingClientRect().width - Math.ceil(over(best) / 20) - 12) + 'px'; }
+      const te = document.getElementById('ck-timer'); if (te) tRender(te, tProblem()); tdText();
+      ckX = null; return ckPlace(true);
+    }
     ckX = best;
     deco.style.transform = 'none'; deco.style.right = 'auto'; deco.style.left = Math.round(best) + 'px';
     tools.classList.add('placed');
@@ -697,7 +715,8 @@
 
 
   // ---------- 오늘 푼 문제: 알렌의서재 서버 기록(프로필 '일간 분석')이라 기기 상관없이 같아요 ----------
-  let tdBusy = false, tdLast = 0;
+  let tdBusy = false, tdLast = 0, tdN = null;
+  function tdText() { const el = document.getElementById('ck-today'); if (el && tdN !== null) el.textContent = ckLevel() >= 2 ? '오늘 ' + tdN : '오늘 ' + tdN + '문제'; }
   function tdFetch() {
     if (tdBusy || typeof fetch !== 'function') return; tdBusy = true; tdLast = Date.now();
     fetch('https://api.allenslibrary.com/timer/daily-status', { credentials: 'include' })
@@ -705,7 +724,7 @@
       .then((j) => {
         const el = document.getElementById('ck-today'); if (!el) return;
         const n = j && j.status && j.status.solvedProblemCount;
-        if (typeof n === 'number') { el.textContent = '오늘 ' + n + '문제'; el.classList.add('on'); }
+        if (typeof n === 'number') { tdN = n; tdText(); el.classList.add('on'); }
         else el.classList.remove('on'); // 로그인 안 됨·사이트 변경 등: 조용히 숨김
       })
       .catch(() => {})
