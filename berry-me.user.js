@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         알렌의서재 딸기 우유 스킨 (내 전용)
 // @namespace    allenslibrary-berry-me
-// @version      1.9.3
+// @version      1.9.4
 // @description  스킨 + 문제별 타이머 · 계산기 · 문제 위 필기 · 스와이프 (개인용)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
@@ -433,7 +433,7 @@
   let mKey = '', mTool = '#222', mDraw = null, mPen = false, mSaveT = 0, mDirty = false;
   let mStrokes = [], mBase = null, mS = 1, mScroll = null;
   // 펜 굵기: 가늘게 0.8 · 보통 1.35 · 굵게 2.1 (예전 굵기 = 1). 고른 굵기는 기억해요.
-  const SIZES = [0.8, 1.35, 2.1];
+  const SIZES = [0.8, 1.35, 2.1], PEN_W = 2.4;
   let mSize = (() => { try { const v = +localStorage.getItem('ck-pen-size'); return SIZES.includes(v) ? v : 1.35; } catch (e) { return 1.35; } })();
   // 문제 고유 번호(알렌의서재 problemId) 기준으로 저장해요. 모의고사·단원·오늘의 문제·복습·마이노트 어디서 열든 같은 문제면 같은 필기.
   const PROB_RE = /\/exam\/\d+\/(?:problem|review)(?:\/(?:wrong|marked))?\/\d+|\/study\/chapter\/\d+\/problem\/\d+|\/study\/today\/\d+\/(?:problem|review)\/\d+|\/mynote\/problems\/\d+/;
@@ -518,15 +518,28 @@
       ctx.globalAlpha = HL_A; ctx.globalCompositeOperation = 'multiply'; ctx.strokeStyle = HL; ctx.lineWidth = 18;
       ctx.beginPath(); ctx.moveTo(P[0].x, P[0].y); for (const q of P) ctx.lineTo(q.x, q.y); if (P.length === 1) ctx.lineTo(P[0].x + 0.01, P[0].y); ctx.stroke();
     } else {
+      // 펜: 굵기 일정 + 점 사이를 부드러운 곡선으로 (필압 없음)
       if (st.tool === 'erase') { ctx.globalCompositeOperation = 'destination-out'; ctx.lineWidth = 22 * Math.max(1, st.w || 1); }
-      else ctx.strokeStyle = st.tool;
-      for (let i = 0; i < P.length; i++) {
-        const a = P[i ? i - 1 : 0], b = P[i];
-        if (st.tool !== 'erase') ctx.lineWidth = (st.type === 'pen' ? 0.8 + b.p * 3.2 : 2.6) * (st.w || 1);
-        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x + (i ? 0 : 0.01), b.y); ctx.stroke();
+      else { ctx.strokeStyle = st.tool; ctx.lineWidth = PEN_W * (st.w || 1); }
+      ctx.beginPath(); ctx.moveTo(P[0].x, P[0].y);
+      if (P.length < 3) ctx.lineTo(P[P.length - 1].x + 0.01, P[P.length - 1].y);
+      else {
+        for (let i = 1; i < P.length - 1; i++) ctx.quadraticCurveTo(P[i].x, P[i].y, (P[i].x + P[i + 1].x) / 2, (P[i].y + P[i + 1].y) / 2);
+        ctx.lineTo(P[P.length - 1].x, P[P.length - 1].y);
       }
+      ctx.stroke();
     }
     ctx.restore();
+  }
+  function ovCurve(ctx, d) {
+    const P = d.st.pts, n = P.length; if (n < 2) return;
+    const c = P[n - 2], m = { x: (c.x + P[n - 1].x) / 2, y: (c.y + P[n - 1].y) / 2 };
+    ctx.save(); ctx.setTransform(mS, 0, 0, mS, 0, 0); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    if (d.st.tool === 'erase') { ctx.globalCompositeOperation = 'destination-out'; ctx.lineWidth = 22 * Math.max(1, d.st.w || 1); }
+    else { ctx.strokeStyle = d.st.tool; ctx.lineWidth = PEN_W * (d.st.w || 1); }
+    ctx.beginPath(); ctx.moveTo(d.mid.x, d.mid.y);
+    if (n === 2) ctx.lineTo(m.x, m.y); else ctx.quadraticCurveTo(c.x, c.y, m.x, m.y);
+    ctx.stroke(); ctx.restore(); d.mid = m;
   }
   function ovRedraw() {
     const cv = ovCv(); if (!cv) return;
@@ -635,7 +648,7 @@
       if (e.pointerType === 'touch' && mPen) { mScroll = { id: e.pointerId, y: e.clientY, x: e.clientX }; return; } // 펜슬을 쓰면 손가락은 스크롤
       e.preventDefault(); ovFit();
       try { cv.setPointerCapture(e.pointerId); } catch (er) {}
-      const p = pt(e); mDraw = { id: e.pointerId, st: { tool: mTool, type: e.pointerType, w: mSize, pts: [p] } };
+      const p = pt(e); mDraw = { id: e.pointerId, st: { tool: mTool, type: e.pointerType, w: mSize, pts: [p] }, sm: p, mid: p };
       if (mTool === 'hl') { hlFit(); hlDraw(mDraw.st.pts); } else ovDrawStroke(ctx, mDraw.st);
     });
     cv.addEventListener('pointermove', (e) => {
@@ -645,15 +658,28 @@
       const list = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
       const P = mDraw.st.pts;
       for (const ev of (list.length ? list : [e])) {
-        const p = pt(ev); P.push(p);
-        if (mTool !== 'hl') ovDrawStroke(ctx, { tool: mDraw.st.tool, type: mDraw.st.type, w: mDraw.st.w, pts: [P[P.length - 2], p] });
+        const raw = pt(ev), sm = mDraw.sm;
+        // 손떨림 거르기: 새 점을 이전 점 쪽으로 살짝 당겨요
+        const p = { x: sm.x + (raw.x - sm.x) * 0.62, y: sm.y + (raw.y - sm.y) * 0.62 };
+        if (Math.abs(p.x - sm.x) + Math.abs(p.y - sm.y) < 0.6) continue;
+        mDraw.sm = p; P.push(p);
+        if (mTool !== 'hl') ovCurve(ctx, mDraw);
       }
       if (mTool === 'hl') hlDraw(P);
     });
     const end = (e) => {
       if (mScroll && e.pointerId === mScroll.id) { mScroll = null; return; }
       if (!mDraw || e.pointerId !== mDraw.id) return;
-      const st = mDraw.st; mDraw = null; mStrokes.push(st);
+      const st = mDraw.st;
+      // 펜을 뗀 실제 위치까지 선을 이어요 (거르기 때문에 끝이 짧아지지 않게)
+      if (st.tool !== 'hl' && e.type === 'pointerup') { const r = pt(e), L0 = st.pts[st.pts.length - 1]; if (Math.abs(r.x - L0.x) + Math.abs(r.y - L0.y) > 0.6) { st.pts.push(r); ovCurve(ctx, mDraw); } }
+      if (st.tool !== 'hl' && st.pts.length > 1) {
+        const L = st.pts[st.pts.length - 1];
+        ctx.save(); ctx.setTransform(mS, 0, 0, mS, 0, 0); ctx.lineCap = 'round';
+        if (st.tool === 'erase') { ctx.globalCompositeOperation = 'destination-out'; ctx.lineWidth = 22 * Math.max(1, st.w || 1); } else { ctx.strokeStyle = st.tool; ctx.lineWidth = PEN_W * (st.w || 1); }
+        ctx.beginPath(); ctx.moveTo(mDraw.mid.x, mDraw.mid.y); ctx.lineTo(L.x, L.y); ctx.stroke(); ctx.restore();
+      }
+      mDraw = null; mStrokes.push(st);
       if (st.tool === 'hl') { hctx.setTransform(1, 0, 0, 1, 0, 0); hctx.clearRect(0, 0, hl.width, hl.height); ovDrawStroke(ctx, st); }
       mSaveSoon();
     };
