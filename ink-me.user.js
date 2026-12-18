@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         알렌의서재 만년필 다이어리 스킨 (내 전용)
 // @namespace    allenslibrary-ink-me
-// @version      1.8.1
-// @description  만년필 다이어리 스킨 + 문제별 타이머 · 계산기 · 손글씨 메모 (개인용)
+// @version      1.9.0
+// @description  스킨 + 문제별 타이머 · 계산기 · 문제 위 필기 · 스와이프 (개인용)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
 // @run-at       document-start
@@ -205,26 +205,27 @@
   #ck-calc .cc-hist { margin-top: 8px; font-size: 12px; color: #999 !important; max-height: 60px; overflow: auto; }
   #ck-calc .cc-hist div { cursor: pointer; }
   #ck-calc .cc-x { position: absolute; top: 4px; right: 8px; border: 0 !important; background: transparent !important; min-height: 0; font-size: 16px; color: #aaa !important; }
-  #ck-memo { display: none; position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 10000;
-    width: min(900px, calc(100vw - 16px)); height: min(46vh, 520px); flex-direction: column; gap: 8px;
-    background: #fff !important; border: 2px solid #b9ab90 !important; border-radius: 8px !important; padding: 0 10px 10px !important;
-    box-shadow: 0 10px 30px rgba(0,0,0,.18) !important; box-sizing: border-box; }
+  #ck-ov { position: absolute; left: 0; top: 0; z-index: 9000; pointer-events: none; display: block; }
+  #ck-ov.on { pointer-events: auto; touch-action: none; cursor: crosshair; }
+  #ck-ov.hide { display: none; }
+  #ck-ovhl { position: fixed; left: 0; top: 0; z-index: 9001; pointer-events: none; opacity: .42; mix-blend-mode: multiply; }
+  #ck-memo { display: none; position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 10000;
+    max-width: calc(100vw - 16px); align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px;
+    background: #fff !important; border: 2px solid #b9ab90 !important; border-radius: 8px !important; padding: 8px 10px !important;
+    box-shadow: 0 8px 24px rgba(0,0,0,.18) !important; box-sizing: border-box; }
   #ck-memo.open { display: flex; }
-  #ck-memo .cm-grip { flex: none; height: 22px; display: flex; align-items: center; justify-content: center; cursor: ns-resize; touch-action: none; margin: 0 -10px -4px; }
-  #ck-memo .cm-grip::before { content: ''; width: 48px; height: 5px; border-radius: 3px; background: #b9ab90; }
-  #ck-memo .cm-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: none; }
-  #ck-memo .cm-bar button { min-height: 36px; padding: 0 12px; border-radius: 6px !important; border: 2px solid #b9ab90 !important;
+  #ck-memo button { min-height: 36px; padding: 0 11px; border-radius: 6px !important; border: 2px solid #b9ab90 !important;
     background: #fff !important; color: #444 !important; font-size: 14px; cursor: pointer; }
-  #ck-memo .cm-bar button.on { background: #fbf8f1 !important; border-color: #24406b !important; color: #24406b !important; }
-  #ck-memo .cm-bar .cm-dot { width: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
-  #ck-memo .cm-bar .cm-dot i { width: 16px; height: 16px; border-radius: 50%; display: block; }
-  #ck-memo .cm-bar .cm-hlb { width: auto; padding: 0 10px; gap: 5px; }
-  #ck-memo .cm-bar .cm-hlb i { width: 18px; height: 10px; border-radius: 3px; }
-  #ck-memo .cm-bar .cm-gap { flex: 1; }
-  #ck-memo .cm-wrap { flex: 1; min-height: 0; position: relative; overflow: hidden; border-radius: 6px; border: 1px solid #b9ab90;
-    background-color: #fff; background-image: linear-gradient(#fbf8f1 1px, transparent 1px); background-size: 100% 28px; }
-  #ck-memo canvas { position: absolute; left: 0; top: 0; width: 100%; touch-action: none; cursor: crosshair; display: block; }
-  #ck-memo canvas.cm-hl { pointer-events: none; opacity: .42; mix-blend-mode: multiply; }
+  #ck-memo button.on { background: #fbf8f1 !important; border-color: #24406b !important; color: #24406b !important; }
+  #ck-memo .cm-dot { width: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+  #ck-memo .cm-dot i { width: 16px; height: 16px; border-radius: 50%; display: block; }
+  #ck-memo .cm-hlb { width: auto; padding: 0 10px; display: inline-flex; align-items: center; gap: 5px; }
+  #ck-memo .cm-hlb i { width: 18px; height: 10px; border-radius: 3px; display: block; }
+  #ck-memo-btn { position: relative; }
+  #pp-deco #ck-tools #ck-memo-btn.has::after { content: ''; position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; border-radius: 50%; background: #e0404f; border: 1.5px solid #fff; }
+  #ck-swipe { position: fixed; left: 50%; top: 45%; transform: translate(-50%, -50%); z-index: 10001; pointer-events: none; padding: 8px 16px; border-radius: 6px; background: #24406b; color: #fff; font-size: 15px; opacity: 0; transition: opacity .15s; }
+  #ck-swipe.on { opacity: .92; }
+  #ck-memo .cm-end { background: #24406b !important; border-color: #24406b !important; color: #fff !important; }
   @media (max-width: 600px) { #pp-deco #ck-tools #ck-timer, #pp-deco #ck-tools #ck-today { font-size: 12px; padding: 2px 4px; } #pp-deco #ck-tools .ck-ibtn { padding: 2px 3px; } }
 
   `;
@@ -437,57 +438,29 @@
   }
 
 
-  // ---------- 손글씨 메모 (애플펜슬) : 문제마다 따로 저장 ----------
-  const M_IDX = 'ck-memo-idx', M_PRE = 'ck-memo:', M_H = 'ck-memo-h';
-  const HL = '#ffd400', HL_A = 0.42;
-  let mKey = '', mTool = '#222', mDraw = null, mPen = false, mUndo = [], mInk = false, mSaveT = 0, mBigFrom = 0;
-  const mKeyNow = () => { const p = tProblem(); return p ? p.key : 'etc'; };
-  const mCv = () => document.querySelector('#ck-memo canvas.cm-main');
-  const mHl = () => document.querySelector('#ck-memo canvas.cm-hl');
-  // 캔버스는 화면 높이만큼 크게 잡아 두고, 메모장 높이를 줄이면 아래가 가려지기만 해요 (줄였다 늘려도 글씨가 안 잘림)
-  function mFit() {
-    const cv = mCv(), hl = mHl(); if (!cv) return;
-    const wrap = cv.parentNode, d = window.devicePixelRatio || 1;
-    const cw = wrap.clientWidth, ch = Math.max(screen.height || 0, screen.width || 0, innerHeight);
-    if (!cw) return;
-    const w = Math.round(cw * d), h = Math.round(ch * d);
-    for (const c of [cv, hl]) c.style.height = ch + 'px';
-    if (cv.width === w && cv.height === h) return;
-    const tmp = document.createElement('canvas'); tmp.width = cv.width; tmp.height = cv.height;
-    if (cv.width && cv.height) tmp.getContext('2d').drawImage(cv, 0, 0);
-    for (const c of [cv, hl]) { c.width = w; c.height = h; c.getContext('2d').setTransform(d, 0, 0, d, 0, 0); }
-    const ctx = cv.getContext('2d'); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(tmp, 0, 0); ctx.restore();
-  }
-  // 메모는 기기 안의 큰 저장소(IndexedDB)에 문제마다 저장해요. 최근 10000문제까지.
-  const M_MAX = 10000;
+  // ---------- 문제 위에 바로 필기 (애플펜슬) : 문제마다 따로 저장 ----------
+  // 필기 버튼을 누르면 '필기 모드'가 켜지고, 문제 화면 위에 투명한 종이가 덮여요.
+  // 끄면 필기는 그대로 보이고 선지는 원래처럼 누를 수 있어요.
+  const M_MAX = 10000, HL = '#ffd400', HL_A = 0.42, MAXPX = 12e6;
+  let mKey = '', mTool = '#222', mDraw = null, mPen = false, mSaveT = 0, mDirty = false;
+  let mStrokes = [], mBase = null, mS = 1, mScroll = null;
+  const mKeyNow = () => { const p = tProblem(); return p ? 'ov:' + p.key : ''; };
+
+  // 저장소 (기기 안의 IndexedDB)
   let mDbP = null;
+  const mReq = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
   function mDb() {
     if (mDbP) return mDbP;
     mDbP = new Promise((res, rej) => {
       try {
         const rq = indexedDB.open('ck-memo', 1);
         rq.onupgradeneeded = () => { const st = rq.result.createObjectStore('memos', { keyPath: 'k' }); st.createIndex('t', 't'); };
-        rq.onsuccess = () => res(rq.result);
-        rq.onerror = () => rej(rq.error);
+        rq.onsuccess = () => res(rq.result); rq.onerror = () => rej(rq.error);
       } catch (e) { rej(e); }
-    }).then(async (db) => {
-      try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
-      // 예전(localStorage)에 저장된 메모를 옮기고 지워요
-      let idx = []; try { idx = JSON.parse(localStorage.getItem(M_IDX) || '[]') || []; } catch (e) {}
-      let t = Date.now() - idx.length;
-      for (const k of idx) {
-        try {
-          const url = localStorage.getItem(M_PRE + k);
-          if (url) { const bin = atob(url.slice(url.indexOf(',') + 1)), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); await mPut(db, { k, t: t++, x: 0, y: 0, blob: new Blob([u8], { type: 'image/png' }) }); }
-          localStorage.removeItem(M_PRE + k);
-        } catch (e) {}
-      }
-      try { localStorage.removeItem(M_IDX); } catch (e) {}
-      return db;
     });
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
     return mDbP;
   }
-  const mReq = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
   const mPut = (db, v) => mReq(db.transaction('memos', 'readwrite').objectStore('memos').put(v));
   async function mTrim(db) {
     const st = db.transaction('memos', 'readwrite').objectStore('memos');
@@ -499,10 +472,51 @@
       cur.onerror = () => res();
     });
   }
-  // 글씨가 있는 부분만 잘라서 저장 (용량 절약)
-  function mCrop(cv) {
-    const ctx = cv.getContext('2d'), w = cv.width, h = cv.height;
-    const px = new Uint32Array(ctx.getImageData(0, 0, w, h).data.buffer);
+
+  const ovCv = () => document.getElementById('ck-ov');
+  const ovHl = () => document.getElementById('ck-ovhl');
+  // 종이 크기 = 문서 전체 크기 (아주 긴 문제면 해상도를 조금 낮춰서 메모리 보호)
+  function ovFit(reset) {
+    const cv = ovCv(); if (!cv) return;
+    if (reset) { cv.style.width = '0px'; cv.style.height = '0px'; }
+    const de = document.documentElement;
+    const W = de.clientWidth || innerWidth, H = Math.max(de.scrollHeight, de.clientHeight || innerHeight);
+    const S = Math.min(window.devicePixelRatio || 1, Math.sqrt(MAXPX / (W * H)));
+    const w = Math.round(W * S), h = Math.round(H * S);
+    if (!reset && Math.abs(cv.width - w) < 2 && cv.height >= h) return;
+    mS = S; cv.width = w; cv.height = h;
+    cv.style.width = (cv.width / S) + 'px'; cv.style.height = (cv.height / S) + 'px';
+    ovRedraw();
+  }
+  function ovDrawStroke(ctx, st) {
+    ctx.save(); ctx.setTransform(mS, 0, 0, mS, 0, 0); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const P = st.pts;
+    if (st.tool === 'clear') { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height); }
+    else if (st.tool === 'hl') {
+      ctx.globalAlpha = HL_A; ctx.globalCompositeOperation = 'multiply'; ctx.strokeStyle = HL; ctx.lineWidth = 18;
+      ctx.beginPath(); ctx.moveTo(P[0].x, P[0].y); for (const q of P) ctx.lineTo(q.x, q.y); if (P.length === 1) ctx.lineTo(P[0].x + 0.01, P[0].y); ctx.stroke();
+    } else {
+      if (st.tool === 'erase') { ctx.globalCompositeOperation = 'destination-out'; ctx.lineWidth = 22; }
+      else ctx.strokeStyle = st.tool;
+      for (let i = 0; i < P.length; i++) {
+        const a = P[i ? i - 1 : 0], b = P[i];
+        if (st.tool !== 'erase') ctx.lineWidth = st.type === 'pen' ? 0.8 + b.p * 3.2 : 2.6;
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x + (i ? 0 : 0.01), b.y); ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+  function ovRedraw() {
+    const cv = ovCv(); if (!cv) return;
+    const ctx = cv.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+    if (mBase) { const r = mS / (mBase.S || 1); ctx.drawImage(mBase.img, mBase.x * r, mBase.y * r, mBase.img.width * r, mBase.img.height * r); }
+    for (const st of mStrokes) ovDrawStroke(ctx, st);
+  }
+  const ovMark = () => { const b = document.getElementById('ck-memo-btn'); if (b) b.classList.toggle('has', !!mKey && ovHasInk()); };
+  const ovHasInk = () => { let ink = !!mBase; for (const st of mStrokes) { if (st.tool === 'clear') ink = false; else if (st.tool !== 'erase') ink = true; } return ink; };
+  function ovCrop(cv) {
+    const w = cv.width, h = cv.height; if (!w || !h) return null;
+    const px = new Uint32Array(cv.getContext('2d').getImageData(0, 0, w, h).data.buffer);
     let x0 = w, y0 = h, x1 = -1, y1 = -1;
     for (let y = 0; y < h; y++) {
       const row = y * w; let any = false;
@@ -517,123 +531,151 @@
     return { c, x: x0, y: y0 };
   }
   function mSave() {
-    const cv = mCv(); if (!cv || !mKey) return;
-    const key = mKey; let cr = null;
-    if (mInk) { try { cr = mCrop(cv); } catch (e) { return; } }
+    const cv = ovCv(); if (!cv || !mKey || !mDirty) return;
+    mDirty = false;
+    const key = mKey, S = mS; let cr = null;
+    if (ovHasInk()) { try { cr = ovCrop(cv); } catch (e) { return; } }
     mDb().then((db) => {
       if (!cr) return mReq(db.transaction('memos', 'readwrite').objectStore('memos').delete(key));
-      return new Promise((res) => cr.c.toBlob(res, 'image/png')).then((blob) => blob && mPut(db, { k: key, t: Date.now(), x: cr.x, y: cr.y, blob })).then(() => mTrim(db));
+      return new Promise((res) => cr.c.toBlob(res, 'image/png')).then((blob) => blob && mPut(db, { k: key, t: Date.now(), x: cr.x, y: cr.y, S, blob })).then(() => mTrim(db));
     }).catch(() => {});
   }
-  const mSaveSoon = () => { clearTimeout(mSaveT); mSaveT = setTimeout(mSave, 600); };
-  function mClear(c) { const x = c.getContext('2d'); x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.width, c.height); x.restore(); }
+  const mSaveSoon = () => { ovMark(); mDirty = true; clearTimeout(mSaveT); mSaveT = setTimeout(mSave, 1500); };
   function mLoad(key) {
-    const cv = mCv(); if (!cv) return;
-    mFit(); mKey = key; mUndo = []; mInk = false;
-    mClear(cv); mClear(mHl());
+    const cv = ovCv(); if (!cv) return;
+    if (mKey && mKey !== key) { clearTimeout(mSaveT); mSave(); }
+    mKey = key; mStrokes = []; mBase = null; mDirty = false;
+    cv.classList.toggle('hide', !key);
+    ovFit(true); ovMark();
+    if (!key) return;
     mDb().then((db) => mReq(db.transaction('memos').objectStore('memos').get(key))).then((v) => {
       if (!v || !v.blob || mKey !== key) return;
       const url = URL.createObjectURL(v.blob), img = new Image();
-      img.onload = () => {
-        URL.revokeObjectURL(url); if (mKey !== key) return;
-        const ctx = cv.getContext('2d'); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(img, v.x || 0, v.y || 0); ctx.restore(); mInk = true;
-      };
+      img.onload = () => { URL.revokeObjectURL(url); if (mKey !== key) return; mBase = { img, x: v.x || 0, y: v.y || 0, S: v.S || 1 }; ovRedraw(); ovMark(); };
       img.src = url;
     }).catch(() => {});
   }
-  const mMaxH = () => Math.max(160, innerHeight - 60);
-  function mSetH(h, keep) {
-    const box = document.getElementById('ck-memo'); if (!box) return;
-    h = Math.round(Math.min(mMaxH(), Math.max(160, h)));
-    box.style.height = h + 'px';
-    if (keep) try { localStorage.setItem(M_H, String(h)); } catch (e) {}
-    const big = box.querySelector('[data-a=big]');
-    if (big) { const on = h >= mMaxH() - 4; big.textContent = on ? '작게' : '크게'; big.classList.toggle('on', on); }
-  }
   function mToggle(open) {
-    const box = document.getElementById('ck-memo'), btn = document.getElementById('ck-memo-btn'); if (!box) return;
+    const box = document.getElementById('ck-memo'), btn = document.getElementById('ck-memo-btn'), cv = ovCv(); if (!box || !cv) return;
     const on = open === undefined ? !box.classList.contains('open') : open;
-    if (!on && box.classList.contains('open')) { clearTimeout(mSaveT); mSave(); }
-    box.classList.toggle('open', on); if (btn) btn.classList.toggle('open', on);
-    if (on) { const h = +(localStorage.getItem(M_H) || 0); if (h) mSetH(h); mLoad(mKeyNow()); }
+    if (on && !mKeyNow()) { alert('필기는 문제 화면에서 쓸 수 있어요.'); return; }
+    box.classList.toggle('open', on); if (btn) btn.classList.toggle('open', on); cv.classList.toggle('on', on);
+    if (on) { if (mKey !== mKeyNow()) mLoad(mKeyNow()); else ovFit(); }
+    else { clearTimeout(mSaveT); mSave(); }
   }
   function mMount() {
     if (document.getElementById('ck-memo') || !document.body) return;
+    const cv = document.createElement('canvas'); cv.id = 'ck-ov'; document.body.appendChild(cv);
+    const hl = document.createElement('canvas'); hl.id = 'ck-ovhl'; document.body.appendChild(hl);
     const box = document.createElement('div'); box.id = 'ck-memo';
-    box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', '손글씨 메모');
+    box.setAttribute('role', 'toolbar'); box.setAttribute('aria-label', '필기 도구');
     const cols = [['#222', '검정'], ['#e0404f', '빨강'], ['#1d66e9', '파랑']];
-    box.innerHTML = '<div class="cm-grip" title="끌어서 높이 조절" aria-label="메모장 높이 조절"></div><div class="cm-bar">' +
-      cols.map(([c, n], i) => '<button type="button" class="cm-dot' + (i ? '' : ' on') + '" data-c="' + c + '" aria-label="' + n + ' 펜"><i style="background:' + c + '"></i></button>').join('') +
+    box.innerHTML = cols.map(([c, n], i) => '<button type="button" class="cm-dot' + (i ? '' : ' on') + '" data-c="' + c + '" aria-label="' + n + ' 펜"><i style="background:' + c + '"></i></button>').join('') +
       '<button type="button" class="cm-dot cm-hlb" data-c="hl" aria-label="형광펜"><i style="background:' + HL + '"></i>형광펜</button>' +
       '<button type="button" data-a="erase">지우개</button><button type="button" data-a="undo">되돌리기</button><button type="button" data-a="clear">다 지우기</button>' +
-      '<span class="cm-gap"></span><button type="button" data-a="big">크게</button><button type="button" data-a="close">닫기</button></div>' +
-      '<div class="cm-wrap"><canvas class="cm-main"></canvas><canvas class="cm-hl"></canvas></div>';
+      '<button type="button" class="cm-end" data-a="close">필기 끝</button>';
     document.body.appendChild(box);
-    const cv = box.querySelector('.cm-main'), ctx = cv.getContext('2d'), hl = box.querySelector('.cm-hl'), hctx = hl.getContext('2d');
-    const snap = () => { mUndo.push(ctx.getImageData(0, 0, cv.width, cv.height)); if (mUndo.length > 10) mUndo.shift(); };
-    box.querySelector('.cm-bar').addEventListener('click', (e) => {
+    const ctx = cv.getContext('2d'), hctx = hl.getContext('2d');
+    box.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.c || b.dataset.a === 'erase') {
         mTool = b.dataset.c || 'erase';
         box.querySelectorAll('.cm-dot, [data-a=erase]').forEach(x => x.classList.toggle('on', x === b));
       }
-      if (b.dataset.a === 'undo' && mUndo.length) { ctx.putImageData(mUndo.pop(), 0, 0); mInk = true; mSaveSoon(); }
-      if (b.dataset.a === 'clear') { snap(); mClear(cv); mInk = false; mSaveSoon(); }
-      if (b.dataset.a === 'big') {
-        const cur = box.getBoundingClientRect().height;
-        if (cur >= mMaxH() - 4) mSetH(mBigFrom || Math.min(innerHeight * 0.46, 520), true);
-        else { mBigFrom = cur; mSetH(mMaxH(), true); }
-      }
+      if (b.dataset.a === 'undo' && mStrokes.length) { mStrokes.pop(); ovRedraw(); mSaveSoon(); }
+      if (b.dataset.a === 'clear' && ovHasInk()) { const st = { tool: 'clear', pts: [] }; mStrokes.push(st); ovDrawStroke(ctx, st); mSaveSoon(); }
       if (b.dataset.a === 'close') mToggle(false);
     });
-    // 위쪽 손잡이를 끌어서 높이 조절
-    const grip = box.querySelector('.cm-grip'); let gr = null;
-    grip.addEventListener('pointerdown', (e) => { e.preventDefault(); try { grip.setPointerCapture(e.pointerId); } catch (er) {} gr = { id: e.pointerId, y: e.clientY, h: box.getBoundingClientRect().height }; });
-    grip.addEventListener('pointermove', (e) => { if (gr && e.pointerId === gr.id) { e.preventDefault(); mSetH(gr.h - (e.clientY - gr.y)); } });
-    const gEnd = (e) => { if (gr && e.pointerId === gr.id) { gr = null; mSetH(box.getBoundingClientRect().height, true); } };
-    grip.addEventListener('pointerup', gEnd); grip.addEventListener('pointercancel', gEnd);
-    const pt = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, p: e.pressure || 0.5 }; };
-    const seg = (a, b, type) => {
-      ctx.save();
-      if (mTool === 'erase') { ctx.globalCompositeOperation = 'destination-out'; ctx.lineWidth = 22; }
-      else { ctx.strokeStyle = mTool; ctx.lineWidth = type === 'pen' ? 0.8 + b.p * 3.2 : 2.6; }
-      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.restore();
-    };
-    // 형광펜: 한 획을 통째로 다시 그려서 겹치는 곳이 진해지지 않게, 끝나면 글씨 밑에 깔리듯 섞어요
+    const hlFit = () => { const d = window.devicePixelRatio || 1; hl.width = Math.round(innerWidth * d); hl.height = Math.round(innerHeight * d); hl.style.width = innerWidth + 'px'; hl.style.height = innerHeight + 'px'; };
     const hlDraw = (pts) => {
-      mClear(hl); hctx.save(); hctx.strokeStyle = HL; hctx.lineWidth = 18; hctx.lineCap = 'round'; hctx.lineJoin = 'round';
-      hctx.beginPath(); hctx.moveTo(pts[0].x, pts[0].y); for (const q of pts) hctx.lineTo(q.x, q.y);
-      if (pts.length === 1) hctx.lineTo(pts[0].x + 0.01, pts[0].y);
-      hctx.stroke(); hctx.restore();
+      const d = window.devicePixelRatio || 1, ox = scrollX, oy = scrollY;
+      hctx.setTransform(1, 0, 0, 1, 0, 0); hctx.clearRect(0, 0, hl.width, hl.height);
+      hctx.setTransform(d, 0, 0, d, 0, 0); hctx.strokeStyle = HL; hctx.lineWidth = 18; hctx.lineCap = 'round'; hctx.lineJoin = 'round';
+      hctx.beginPath(); hctx.moveTo(pts[0].x - ox, pts[0].y - oy); for (const q of pts) hctx.lineTo(q.x - ox, q.y - oy);
+      if (pts.length === 1) hctx.lineTo(pts[0].x - ox + 0.01, pts[0].y - oy);
+      hctx.stroke();
     };
-    const hlCommit = () => {
-      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = HL_A; ctx.globalCompositeOperation = 'multiply';
-      ctx.drawImage(hl, 0, 0); ctx.restore(); mClear(hl);
-    };
+    const pt = (e) => ({ x: e.clientX + scrollX, y: e.clientY + scrollY, p: e.pressure || 0.5 });
     cv.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'pen') mPen = true;
-      else if (e.pointerType === 'touch' && mPen) return; // 펜슬을 한 번 쓰면 손가락·손바닥은 무시
-      e.preventDefault(); mFit(); snap();
+      if (e.pointerType === 'touch' && mPen) { mScroll = { id: e.pointerId, y: e.clientY, x: e.clientX }; return; } // 펜슬을 쓰면 손가락은 스크롤
+      e.preventDefault(); ovFit();
       try { cv.setPointerCapture(e.pointerId); } catch (er) {}
-      const p = pt(e); mDraw = { id: e.pointerId, last: p, type: e.pointerType, pts: [p] };
-      if (mTool === 'hl') hlDraw(mDraw.pts);
-      else seg(p, { x: p.x + 0.01, y: p.y, p: p.p }, e.pointerType);
-      if (mTool !== 'erase') mInk = true;
+      const p = pt(e); mDraw = { id: e.pointerId, st: { tool: mTool, type: e.pointerType, pts: [p] } };
+      if (mTool === 'hl') { hlFit(); hlDraw(mDraw.st.pts); } else ovDrawStroke(ctx, mDraw.st);
     });
     cv.addEventListener('pointermove', (e) => {
+      if (mScroll && e.pointerId === mScroll.id) { scrollBy(mScroll.x - e.clientX, mScroll.y - e.clientY); mScroll.x = e.clientX; mScroll.y = e.clientY; return; }
       if (!mDraw || e.pointerId !== mDraw.id) return;
       e.preventDefault();
       const list = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
-      for (const ev of (list.length ? list : [e])) { const p = pt(ev); if (mTool === 'hl') mDraw.pts.push(p); else seg(mDraw.last, p, mDraw.type); mDraw.last = p; }
-      if (mTool === 'hl') hlDraw(mDraw.pts);
+      const P = mDraw.st.pts;
+      for (const ev of (list.length ? list : [e])) {
+        const p = pt(ev); P.push(p);
+        if (mTool !== 'hl') ovDrawStroke(ctx, { tool: mDraw.st.tool, type: mDraw.st.type, pts: [P[P.length - 2], p] });
+      }
+      if (mTool === 'hl') hlDraw(P);
     });
-    const end = (e) => { if (mDraw && e.pointerId === mDraw.id) { if (mTool === 'hl') hlCommit(); mDraw = null; mSaveSoon(); } };
+    const end = (e) => {
+      if (mScroll && e.pointerId === mScroll.id) { mScroll = null; return; }
+      if (!mDraw || e.pointerId !== mDraw.id) return;
+      const st = mDraw.st; mDraw = null; mStrokes.push(st);
+      if (st.tool === 'hl') { hctx.setTransform(1, 0, 0, 1, 0, 0); hctx.clearRect(0, 0, hl.width, hl.height); ovDrawStroke(ctx, st); }
+      mSaveSoon();
+    };
     cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
-    box.addEventListener('touchmove', (e) => { if (e.target === cv || e.target === grip) e.preventDefault(); }, { passive: false });
-    addEventListener('resize', () => { if (box.classList.contains('open')) { mFit(); const h = box.getBoundingClientRect().height; if (h > mMaxH()) mSetH(mMaxH()); } });
+    cv.addEventListener('touchmove', (e) => { if (cv.classList.contains('on')) e.preventDefault(); }, { passive: false });
+    // 문제를 옮기면 그 문제의 필기로 바꾸고, 문제 화면이 길어지면 종이도 늘려요
+    setInterval(() => {
+      const k = mKeyNow();
+      if (k !== mKey && !mDraw) mLoad(k);
+      else if (k && !mDraw) ovFit();
+    }, 700);
+    mLoad(mKeyNow());
   }
 
+  // ---------- 스와이프로 문제 넘기기 (손가락으로 좌우로 밀기) ----------
+  // 왼쪽으로 밀면 다음 문제, 오른쪽으로 밀면 이전 문제. 필기 중이거나 입력칸·계산기 위에서는 안 넘어가요.
+  // 사이트의 ‹ › 는 링크라서, 지금 주소(/exam/시험/problem/번호)에서 앞뒤 번호 주소를 만들어 그 링크를 눌러요
+  function swTotal() {
+    for (const el of document.querySelectorAll('p, span, div')) {
+      if (el.children.length) continue;
+      const m = /^\s*(\d+)\s*\/\s*(\d+)\s*$/.exec(el.textContent || '');
+      if (m && !el.closest('#pp-deco, #ck-calc, #ck-memo')) return +m[2];
+    }
+    return 0;
+  }
+  function swGo(d) {
+    const m = /\/exam\/(\d+)\/problem\/(\d+)/.exec(location.pathname); if (!m) return false;
+    const n = +m[2] + d, tot = swTotal();
+    if (n < 1 || (tot && n > tot)) return false;
+    const href = '/exam/' + m[1] + '/problem/' + n;
+    const a = [...document.querySelectorAll('a[href]')].find(x => x.pathname === href && !x.closest('#pp-deco'));
+    if (a) a.click(); else location.href = href;
+    return true;
+  }
+  function swToast(t) {
+    let el = document.getElementById('ck-swipe');
+    if (!el) { el = document.createElement('div'); el.id = 'ck-swipe'; document.body.appendChild(el); }
+    el.textContent = t; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 700);
+  }
+  let sw = null;
+  document.addEventListener('touchstart', (e) => {
+    sw = null;
+    if (e.touches.length !== 1 || !tProblem()) return;
+    const t = e.target;
+    if (t.closest && t.closest('input, textarea, select, [contenteditable], #ck-calc, #ck-memo, #pp-edit, #ck-ov.on')) return;
+    if (window.getSelection && String(getSelection()).length) return;
+    const p = e.touches[0]; sw = { x: p.clientX, y: p.clientY, t: Date.now() };
+  }, { capture: true, passive: true });
+  document.addEventListener('touchmove', (e) => { if (sw && e.touches.length !== 1) sw = null; }, { capture: true, passive: true });
+  document.addEventListener('touchend', (e) => {
+    if (!sw) return;
+    const p = e.changedTouches[0], dx = p.clientX - sw.x, dy = p.clientY - sw.y, dt = Date.now() - sw.t; sw = null;
+    if (dt > 700 || Math.abs(dx) < 90 || Math.abs(dy) > Math.abs(dx) * 0.5) return;
+    if (window.getSelection && String(getSelection()).length) return;
+    if (swGo(dx < 0 ? 1 : -1)) swToast(dx < 0 ? '다음 문제 ›' : '‹ 이전 문제');
+  }, { capture: true, passive: true });
 
   // ---------- 터치 기기(아이패드 등): 한 번 누른 선지·버튼에 남는 자국(호버 색) 없애기 ----------
   // 손가락·펜슬로 누르면 그 버튼이 계속 '마우스 올림' 상태로 남아서 색이 남아요. 터치 기기에선 그 스타일을 꺼요.
@@ -669,7 +711,7 @@
   function ckObstacles() {
     const out = [];
     for (const el of document.querySelectorAll('button, a, input, select, [role=button], h1, h2, h3, h4, p, img, svg')) {
-      if (el.closest('#pp-deco, #ck-tools, #ck-calc, #ck-memo, #pp-edit')) continue;
+      if (el.closest('#pp-deco, #ck-tools, #ck-calc, #ck-memo, #pp-edit, #ck-ov')) continue;
       let r = el.getBoundingClientRect();
       if (!r.width || !r.height || r.bottom <= 0 || r.top > 140) continue;
       const cs = getComputedStyle(el);
@@ -761,7 +803,7 @@
     }
     if (!document.getElementById('ck-memo-btn')) {
       const b = document.createElement('span');
-      b.id = 'ck-memo-btn'; b.className = 'ck-ibtn'; b.innerHTML = '<svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5H6a2.5 2.5 0 0 0-2.5 2.5v12A2.5 2.5 0 0 0 6 20.5h12a2.5 2.5 0 0 0 2.5-2.5v-6"/><path d="M18.3 3.2a2 2 0 0 1 2.8 2.8L13 14.1l-3.6.9.9-3.6z"/></svg>'; b.title = '손글씨 메모'; b.setAttribute('role', 'button'); b.setAttribute('aria-label', '손글씨 메모');
+      b.id = 'ck-memo-btn'; b.className = 'ck-ibtn'; b.innerHTML = '<svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5H6a2.5 2.5 0 0 0-2.5 2.5v12A2.5 2.5 0 0 0 6 20.5h12a2.5 2.5 0 0 0 2.5-2.5v-6"/><path d="M18.3 3.2a2 2 0 0 1 2.8 2.8L13 14.1l-3.6.9.9-3.6z"/></svg>'; b.title = '문제 위에 필기'; b.setAttribute('role', 'button'); b.setAttribute('aria-label', '문제 위에 필기');
       deco.appendChild(b);
       b.addEventListener('click', () => mToggle());
     }
