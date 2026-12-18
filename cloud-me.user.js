@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         알렌의서재 구름 친구 스킨 (내 전용)
 // @namespace    allenslibrary-cloud-me
-// @version      1.3.0
+// @version      1.4.0
 // @description  구름 친구 스킨 + 문제별 타이머 · 계산기 · 손글씨 메모 (개인용)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
@@ -146,21 +146,23 @@
   #pp-edit button { flex: 1; min-height: 40px; border-radius: 999px !important; border: 2px solid #9fd0f5 !important; background: #fff !important; font-size: 15px; cursor: pointer; }
   #pp-edit #pp-e-save { background: #3a86c8 !important; border-color: #3a86c8 !important; color: #fff !important; }
   
-  /* ---------- 문제별 타이머 · 계산기 (개인용) ---------- */
-  #pp-deco #ck-timer, #pp-deco .ck-ibtn { pointer-events: auto; cursor: pointer; display: none; align-items: center; gap: 4px; margin-left: 4px;
+  /* ---------- 문제별 타이머 · 계산기 · 메모 ---------- */
+  #ck-tools { position: fixed; top: 8px; left: 50%; z-index: 9999; display: flex; align-items: center; gap: 4px; pointer-events: none; white-space: nowrap; visibility: hidden; }
+  #ck-tools.placed { visibility: visible; }
+  #ck-tools #ck-timer, #ck-tools .ck-ibtn { pointer-events: auto; cursor: pointer; display: none; align-items: center; gap: 4px; margin: 0;
     width: auto; height: auto; background-image: none; animation: none; transform: none;
-    padding: 3px 10px; border-radius: 999px; font-size: 13px; background: #fff; border: 2px solid #9fd0f5; color: #3a86c8;
+    padding: 3px 10px; border-radius: 999px !important; font-size: 13px; background: #fff !important; border: 2px solid #9fd0f5 !important; color: #3a86c8 !important;
     font-variant-numeric: tabular-nums; white-space: nowrap; user-select: none; -webkit-user-select: none; line-height: 1.4; }
-  #pp-deco .ck-ibtn { display: inline-flex; padding: 4px 8px; }
-  #pp-deco .ck-ibtn svg { width: 17px; height: 17px; display: block; fill: none !important; stroke: currentColor !important; }
-  #pp-deco .ck-ibtn svg * { fill: none !important; stroke: currentColor !important; }
-  #pp-deco .ck-ibtn.open { background: #3a86c8; color: #fff; }
-  #pp-deco #ck-timer.on { display: inline-flex; }
-  #pp-deco #ck-timer.warn { border-color: #f5c46b; color: #b07a12; }
-  #pp-deco #ck-timer.long { border-color: #f3a3b5; color: #c45570; }
-  #pp-deco #ck-timer.done { background: #eef7ff; border-style: dashed; }
-  #pp-deco #ck-timer.paused { opacity: .55; }
-  #pp-deco #ck-timer, #ck-calc, #ck-calc *, #ck-memo, #ck-memo * { font-family: 'Jua', 'Gaegu', sans-serif !important; }
+  #ck-tools .ck-ibtn { display: inline-flex; padding: 4px 8px; }
+  #ck-tools .ck-ibtn svg { width: 17px; height: 17px; display: block; fill: none !important; stroke: currentColor !important; }
+  #ck-tools .ck-ibtn svg * { fill: none !important; stroke: currentColor !important; }
+  #ck-tools .ck-ibtn.open { background: #3a86c8 !important; color: #fff !important; }
+  #ck-tools #ck-timer.on { display: inline-flex; }
+  #ck-tools #ck-timer.warn { border-color: #f5c46b !important; color: #b07a12 !important; }
+  #ck-tools #ck-timer.long { border-color: #f3a3b5 !important; color: #c45570 !important; }
+  #ck-tools #ck-timer.done { background: #eef7ff !important; border-style: dashed !important; }
+  #ck-tools #ck-timer.paused { opacity: .55; }
+  #ck-tools #ck-timer, #ck-calc, #ck-calc *, #ck-memo, #ck-memo * { font-family: 'Jua', 'Gaegu', sans-serif !important; }
   #ck-calc { display: none; position: fixed; top: 52px; left: 50%; transform: translateX(-50%); z-index: 10000; width: min(280px, calc(100vw - 24px));
     background: #fff !important; border: 2px solid #9fd0f5 !important; border-radius: 20px !important; padding: 12px !important;
     box-shadow: 0 10px 30px rgba(0,0,0,.15) !important; touch-action: manipulation; }
@@ -196,7 +198,7 @@
     background-color: #fff; background-image: linear-gradient(#eef7ff 1px, transparent 1px); background-size: 100% 28px; }
   #ck-memo canvas { position: absolute; left: 0; top: 0; width: 100%; touch-action: none; cursor: crosshair; display: block; }
   #ck-memo canvas.cm-hl { pointer-events: none; opacity: .42; mix-blend-mode: multiply; }
-  @media (max-width: 600px) { #pp-deco #ck-timer, #pp-deco .ck-ibtn { font-size: 12px; padding: 2px 7px; } }
+  @media (max-width: 600px) { #ck-tools #ck-timer, #ck-tools .ck-ibtn { font-size: 12px; padding: 2px 7px; } }
 
   `;
 
@@ -207,14 +209,14 @@
   function tidy() {
     // 큰 하얀 박스 → 투명, 위에 고정된 메뉴 표시
     for (const el of document.querySelectorAll('div, section, header, main, aside')) {
-      if (el.closest('#pp-deco') || el.closest('.pp-pop') || el.closest('#pp-edit') || el.closest('#ck-calc') || el.closest('#ck-memo')) continue;
+      if (el.closest('#pp-deco') || el.closest('.pp-pop') || el.closest('#pp-edit') || el.closest('#ck-calc') || el.closest('#ck-memo') || el.closest('#ck-tools')) continue;
       const cs = getComputedStyle(el);
       if (!el.classList.contains('pp-clear') && !el.classList.contains('pp-wbox') && isWhite(cs.backgroundColor)) el.classList.add(el.offsetWidth > 320 ? 'pp-clear' : 'pp-wbox');
       if (cs.position === 'sticky' || (cs.position === 'fixed' && el.getBoundingClientRect().top < 5 && el.offsetHeight > 20)) el.classList.add('pp-sticky');
     }
     // 색이 칠해진 글씨 버튼(제출하기, 저장, 게시글 작성하기 등)
     for (const b of document.querySelectorAll('button, a')) {
-      if (b.classList.contains('pp-solid') || b.classList.contains('pp-wbtn') || !b.textContent.trim() || b.closest('.pp-pop') || b.closest('#pp-edit') || b.closest('#ck-calc') || b.closest('#ck-memo')) continue;
+      if (b.classList.contains('pp-solid') || b.classList.contains('pp-wbtn') || !b.textContent.trim() || b.closest('.pp-pop') || b.closest('#pp-edit') || b.closest('#ck-calc') || b.closest('#ck-memo') || b.closest('#ck-tools')) continue;
       const bg = getComputedStyle(b).backgroundColor;
       if (isWhite(bg)) b.classList.add('pp-wbtn');
       else if (!isClear(bg)) b.classList.add('pp-solid');
@@ -545,9 +547,42 @@
     addEventListener('resize', () => { if (box.classList.contains('open')) { mFit(); const h = box.getBoundingClientRect().height; if (h > mMaxH()) mSetH(mMaxH()); } });
   }
 
+  // ---------- 버튼 자리: 사이트 버튼(나가기·제출하기 등)과 안 겹치는 곳을 찾아요 ----------
+  function ckObstacles() {
+    const out = [];
+    for (const el of document.querySelectorAll('button, a, input, select, [role=button], h1, h2, h3, h4, p, img, svg')) {
+      if (el.closest('#pp-deco, #ck-tools, #ck-calc, #ck-memo, #pp-edit')) continue;
+      let r = el.getBoundingClientRect();
+      if (!r.width || !r.height || r.bottom <= 0 || r.top > 140) continue;
+      const cs = getComputedStyle(el);
+      if (cs.visibility === 'hidden' || cs.pointerEvents === 'none' || +cs.opacity === 0) continue;
+      if (/^(P|H\d)$/.test(el.tagName)) { const rg = document.createRange(); rg.selectNodeContents(el); r = rg.getBoundingClientRect(); if (!r.width) continue; }
+      if (r.width > innerWidth * 0.6) continue;
+      out.push(r);
+    }
+    return out;
+  }
+  let ckPlaceN = 0, ckPath = '', ckW = 0;
+  function ckPlace(force) {
+    const tools = document.getElementById('ck-tools'), deco = document.getElementById('pp-deco'); if (!tools || !deco) return;
+    if (location.pathname !== ckPath || innerWidth !== ckW) { ckPath = location.pathname; ckW = innerWidth; ckPlaceN = 0; }
+    ckPlaceN++;
+    // 페이지가 그려지는 처음 몇 초 + 그 뒤 5초마다, 맨 위에 있을 때만 다시 계산 (스크롤 중엔 그대로)
+    if (!force && (scrollY > 5 || (ckPlaceN > 8 && ckPlaceN % 5))) return;
+    const d = deco.getBoundingClientRect(), tw = tools.offsetWidth, th = tools.offsetHeight; if (!tw) return;
+    const cy = Math.max(4, d.top + d.height / 2 - th / 2), below = d.bottom + 6;
+    const cands = [[d.right + 6, cy], [d.left - 6 - tw, cy], [innerWidth / 2 - tw / 2, below], [innerWidth - tw - 10, below], [10, below]];
+    const obs = ckObstacles();
+    const hit = (x, y) => x < 4 || x + tw > innerWidth - 4 || obs.some(r => x < r.right + 6 && x + tw > r.left - 6 && y < r.bottom + 3 && y + th > r.top - 3);
+    const p = cands.find(([x, y]) => !hit(x, y)) || [innerWidth / 2 - tw / 2, innerHeight - th - 14];
+    tools.style.left = Math.round(p[0]) + 'px'; tools.style.top = Math.round(p[1]) + 'px';
+    tools.classList.add('placed');
+  }
+
   function tMount() {
-    const deco = document.getElementById('pp-deco');
-    if (!deco) return;
+    if (!document.getElementById('pp-deco') || !document.body) return;
+    let deco = document.getElementById('ck-tools');
+    if (!deco) { deco = document.createElement('div'); deco.id = 'ck-tools'; document.body.appendChild(deco); }
     if (!document.getElementById('ck-timer')) {
       const el = document.createElement('span');
       el.id = 'ck-timer';
@@ -574,6 +609,7 @@
     }
     cMount(); mMount();
   }
+  addEventListener('resize', () => ckPlace(true));
   setInterval(() => {
     tMount();
     const el = document.getElementById('ck-timer'); if (!el) return;
@@ -592,6 +628,7 @@
     const mb = document.getElementById('ck-memo');
     if (mb && mb.classList.contains('open') && mKeyNow() !== mKey && !mDraw) { clearTimeout(mSaveT); mSave(); mLoad(mKeyNow()); }
     tRender(el, pr);
+    ckPlace();
   }, 1000);
   addEventListener('pagehide', () => { tSave(); const mb = document.getElementById('ck-memo'); if (mb && mb.classList.contains('open')) mSave(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') tSave(); });
