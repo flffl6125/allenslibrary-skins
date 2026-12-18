@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         알렌의서재 구름 친구 스킨 ☁️
 // @namespace    allenslibrary-cloud
-// @version      3.3.3
+// @version      3.3.4
 // @description  알렌의서재를 구름 친구 스킨 ☁️으로 (보기만 바뀌고, 풀이 기록은 그대로 사이트에 저장됨)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
@@ -218,4 +218,26 @@
 
   schedule();
   new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true });
+
+  // ---------- 문제 번호 칸(‹ 1 / 27 ›) 흰 배경 → 투명 ----------
+  (function pagerFix() {
+    const st = document.createElement('style'); st.id = 'pp-pager-fix';
+    st.textContent = '.pp-pager, .pp-pager *:not(svg):not(path):not(circle):not(line):not(polyline) { background-color: transparent !important; background-image: none !important; box-shadow: none !important; } .pp-pager input { border-color: transparent !important; }';
+    (document.head || document.documentElement).appendChild(st);
+    const isNum = (t) => /^\s*(\/|\d+\s*\/\s*\d+)\s*$/.test(t || '');
+    function mark() {
+      for (const el of document.querySelectorAll('p, span, div')) {
+        if (el.children.length || !isNum(el.textContent) || el.closest('#pp-deco, #ck-calc, #ck-memo, .pp-pager')) continue;
+        // 숫자 칸에서 위로 올라가며, 앞뒤 화살표(링크·버튼)를 함께 감싼 가장 바깥 작은 묶음을 찾아요
+        let box = null, cur = el.parentElement;
+        for (let i = 0; i < 5 && cur && cur !== document.body; i++, cur = cur.parentElement) {
+          const w = cur.getBoundingClientRect().width;
+          if (w > 420) break;
+          if (cur.querySelectorAll('a, button, [aria-label]').length >= 2) box = cur;
+        }
+        if (box) box.classList.add('pp-pager');
+      }
+    }
+    setInterval(mark, 1000); addEventListener('DOMContentLoaded', mark);
+  })();
 })();
