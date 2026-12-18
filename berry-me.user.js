@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         알렌의서재 딸기 우유 스킨 (내 전용)
 // @namespace    allenslibrary-berry-me
-// @version      1.9.1
+// @version      1.9.2
 // @description  스킨 + 문제별 타이머 · 계산기 · 문제 위 필기 · 스와이프 (개인용)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
@@ -205,6 +205,9 @@
   #ck-memo .cm-dot i { width: 16px; height: 16px; border-radius: 50%; display: block; }
   #ck-memo .cm-hlb { width: auto; padding: 0 10px; display: inline-flex; align-items: center; gap: 5px; }
   #ck-memo .cm-hlb i { width: 18px; height: 10px; border-radius: 3px; display: block; }
+  #ck-memo .cm-sz { width: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+  #ck-memo .cm-sz i { display: block; border-radius: 50%; background: #444; }
+  #ck-memo .cm-sz.on i { background: #e0404f; }
   #ck-memo-btn { position: relative; }
   #pp-deco #ck-tools #ck-memo-btn.has::after { content: ''; position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; border-radius: 50%; background: #e0404f; border: 1.5px solid #fff; }
   #ck-swipe { position: fixed; left: 50%; top: 45%; transform: translate(-50%, -50%); z-index: 10001; pointer-events: none; padding: 8px 16px; border-radius: 14px; background: #e0404f; color: #fff; font-size: 15px; opacity: 0; transition: opacity .15s; }
@@ -428,6 +431,9 @@
   const M_MAX = 10000, HL = '#ffd400', HL_A = 0.42, MAXPX = 12e6;
   let mKey = '', mTool = '#222', mDraw = null, mPen = false, mSaveT = 0, mDirty = false;
   let mStrokes = [], mBase = null, mS = 1, mScroll = null;
+  // 펜 굵기: 가늘게 0.8 · 보통 1.35 · 굵게 2.1 (예전 굵기 = 1). 고른 굵기는 기억해요.
+  const SIZES = [0.8, 1.35, 2.1];
+  let mSize = (() => { try { const v = +localStorage.getItem('ck-pen-size'); return SIZES.includes(v) ? v : 1.35; } catch (e) { return 1.35; } })();
   // 문제 고유 번호(알렌의서재 problemId) 기준으로 저장해요. 모의고사·단원·오늘의 문제·복습·마이노트 어디서 열든 같은 문제면 같은 필기.
   const PROB_RE = /\/exam\/\d+\/(?:problem|review)(?:\/(?:wrong|marked))?\/\d+|\/study\/chapter\/\d+\/problem\/\d+|\/study\/today\/\d+\/(?:problem|review)\/\d+|\/mynote\/problems\/\d+/;
   const isProbPage = () => PROB_RE.test(location.pathname);
@@ -511,11 +517,11 @@
       ctx.globalAlpha = HL_A; ctx.globalCompositeOperation = 'multiply'; ctx.strokeStyle = HL; ctx.lineWidth = 18;
       ctx.beginPath(); ctx.moveTo(P[0].x, P[0].y); for (const q of P) ctx.lineTo(q.x, q.y); if (P.length === 1) ctx.lineTo(P[0].x + 0.01, P[0].y); ctx.stroke();
     } else {
-      if (st.tool === 'erase') { ctx.globalCompositeOperation = 'destination-out'; ctx.lineWidth = 22; }
+      if (st.tool === 'erase') { ctx.globalCompositeOperation = 'destination-out'; ctx.lineWidth = 22 * Math.max(1, st.w || 1); }
       else ctx.strokeStyle = st.tool;
       for (let i = 0; i < P.length; i++) {
         const a = P[i ? i - 1 : 0], b = P[i];
-        if (st.tool !== 'erase') ctx.lineWidth = st.type === 'pen' ? 0.8 + b.p * 3.2 : 2.6;
+        if (st.tool !== 'erase') ctx.lineWidth = (st.type === 'pen' ? 0.8 + b.p * 3.2 : 2.6) * (st.w || 1);
         ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x + (i ? 0 : 0.01), b.y); ctx.stroke();
       }
     }
@@ -595,6 +601,7 @@
     const cols = [['#222', '검정'], ['#e0404f', '빨강'], ['#1d66e9', '파랑']];
     box.innerHTML = cols.map(([c, n], i) => '<button type="button" class="cm-dot' + (i ? '' : ' on') + '" data-c="' + c + '" aria-label="' + n + ' 펜"><i style="background:' + c + '"></i></button>').join('') +
       '<button type="button" class="cm-dot cm-hlb" data-c="hl" aria-label="형광펜"><i style="background:' + HL + '"></i>형광펜</button>' +
+      SIZES.map((z, i) => '<button type="button" class="cm-sz' + (z === mSize ? ' on' : '') + '" data-z="' + z + '" aria-label="펜 굵기 ' + ['가늘게', '보통', '굵게'][i] + '"><i style="width:' + [4, 7, 11][i] + 'px;height:' + [4, 7, 11][i] + 'px"></i></button>').join('') +
       '<button type="button" data-a="erase">지우개</button><button type="button" data-a="undo">되돌리기</button><button type="button" data-a="clear">다 지우기</button>' +
       '<button type="button" class="cm-end" data-a="close">필기 끝</button>';
     document.body.appendChild(box);
@@ -605,6 +612,7 @@
         mTool = b.dataset.c || 'erase';
         box.querySelectorAll('.cm-dot, [data-a=erase]').forEach(x => x.classList.toggle('on', x === b));
       }
+      if (b.dataset.z) { mSize = +b.dataset.z; try { localStorage.setItem('ck-pen-size', String(mSize)); } catch (er) {} box.querySelectorAll('.cm-sz').forEach(x => x.classList.toggle('on', x === b)); return; }
       if (b.dataset.a === 'undo' && mStrokes.length) { mStrokes.pop(); ovRedraw(); mSaveSoon(); }
       if (b.dataset.a === 'clear' && ovHasInk()) { const st = { tool: 'clear', pts: [] }; mStrokes.push(st); ovDrawStroke(ctx, st); mSaveSoon(); }
       if (b.dataset.a === 'close') mToggle(false);
@@ -624,7 +632,7 @@
       if (e.pointerType === 'touch' && mPen) { mScroll = { id: e.pointerId, y: e.clientY, x: e.clientX }; return; } // 펜슬을 쓰면 손가락은 스크롤
       e.preventDefault(); ovFit();
       try { cv.setPointerCapture(e.pointerId); } catch (er) {}
-      const p = pt(e); mDraw = { id: e.pointerId, st: { tool: mTool, type: e.pointerType, pts: [p] } };
+      const p = pt(e); mDraw = { id: e.pointerId, st: { tool: mTool, type: e.pointerType, w: mSize, pts: [p] } };
       if (mTool === 'hl') { hlFit(); hlDraw(mDraw.st.pts); } else ovDrawStroke(ctx, mDraw.st);
     });
     cv.addEventListener('pointermove', (e) => {
@@ -635,7 +643,7 @@
       const P = mDraw.st.pts;
       for (const ev of (list.length ? list : [e])) {
         const p = pt(ev); P.push(p);
-        if (mTool !== 'hl') ovDrawStroke(ctx, { tool: mDraw.st.tool, type: mDraw.st.type, pts: [P[P.length - 2], p] });
+        if (mTool !== 'hl') ovDrawStroke(ctx, { tool: mDraw.st.tool, type: mDraw.st.type, w: mDraw.st.w, pts: [P[P.length - 2], p] });
       }
       if (mTool === 'hl') hlDraw(P);
     });
