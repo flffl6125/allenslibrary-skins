@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         알렌의서재 먼작귀 간호사 스킨 (내 전용)
 // @namespace    allenslibrary-chiikawa-me
-// @version      1.5.3
+// @version      1.5.4
 // @description  먼작귀 간호사 스킨 + 문제별 타이머 · 계산기 · 손글씨 메모 (개인용)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
@@ -791,13 +791,13 @@
     }
     return out;
   }
-  let ckPlaceN = 0, ckPath = '', ckW = 0;
+  let ckPlaceN = 0, ckPath = '', ckW = 0, ckX = null;
   function ckPlace(force) {
     const tools = document.getElementById('ck-tools'), deco = document.getElementById('pp-deco'); if (!tools || !deco) return;
-    if (location.pathname !== ckPath || innerWidth !== ckW) { ckPath = location.pathname; ckW = innerWidth; ckPlaceN = 0; }
+    if (location.pathname !== ckPath || innerWidth !== ckW) { if (innerWidth !== ckW) ckX = null; ckPath = location.pathname; ckW = innerWidth; ckPlaceN = 0; }
     ckPlaceN++;
-    // 페이지가 그려지는 처음 몇 초 + 그 뒤 5초마다, 맨 위에 있을 때만 다시 계산 (스크롤 중엔 그대로)
-    if (!force && (scrollY > 5 || (ckPlaceN > 8 && ckPlaceN % 5))) return;
+    // 페이지를 옮기거나 화면 폭이 바뀐 뒤 처음 몇 초 동안만, 맨 위에 있을 때 자리를 잡고 그다음엔 고정 (스크롤해도 안 움직임)
+    if (scrollY > 5 || (ckPlaceN > 6 && tools.classList.contains('placed'))) return;
     const d = deco.getBoundingClientRect(), tw = tools.offsetWidth, th = tools.offsetHeight; if (!tw) return;
     const y = Math.max(4, d.top + d.height / 2 - th / 2);
     // 아래로는 절대 안 내려가요: 위쪽 줄에서 응원 문구 바로 옆부터 바깥쪽으로 빈자리를 찾고, 없으면 제일 덜 겹치는 곳
@@ -811,9 +811,14 @@
     for (let i = 0; i < Math.max(xs.length, ls.length); i++) { if (i < xs.length) order.push(xs[i]); if (i < ls.length) order.push(ls[i]); }
     if (!order.length) order.push(Math.max(4, innerWidth - tw - 4));
     let best = order[0], bo = Infinity;
-    for (const x of order) { const o = over(x); if (o === 0) { best = x; break; } if (o < bo) { bo = o; best = x; } }
+    if (ckX !== null && ckX >= 4 && ckX + tw <= innerWidth - 4 && over(ckX) === 0) best = ckX; // 지금 자리가 괜찮으면 그대로
+    else for (const x of order) { const o = over(x); if (o === 0) { best = x; break; } if (o < bo) { bo = o; best = x; } }
+    ckX = best;
     const p = [best, y];
-    tools.style.left = Math.round(p[0]) + 'px'; tools.style.top = Math.round(p[1]) + 'px';
+    // 응원 문구 왼쪽에 둘 땐 오른쪽 끝을 고정해서, 타이머 글자가 길어져도 응원 문구 쪽으로 밀고 들어가지 않게
+    if (p[0] + tw <= d.left) { tools.style.left = 'auto'; tools.style.right = Math.round(innerWidth - p[0] - tw) + 'px'; }
+    else { tools.style.right = 'auto'; tools.style.left = Math.round(p[0]) + 'px'; }
+    tools.style.top = Math.round(p[1]) + 'px';
     tools.classList.add('placed');
   }
 
@@ -847,7 +852,7 @@
     }
     cMount(); mMount();
   }
-  addEventListener('resize', () => ckPlace(true));
+  addEventListener('resize', () => { if (innerWidth !== ckW) ckPlace(); });
   setInterval(() => {
     tMount();
     const el = document.getElementById('ck-timer'); if (!el) return;
