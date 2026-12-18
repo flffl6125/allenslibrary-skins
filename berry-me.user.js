@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         알렌의서재 딸기 우유 스킨 (내 전용)
 // @namespace    allenslibrary-berry-me
-// @version      1.2.0
+// @version      1.3.0
 // @description  딸기 우유 스킨 + 문제별 타이머 · 계산기 · 손글씨 메모 (개인용)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
@@ -178,19 +178,24 @@
   #ck-calc .cc-x { position: absolute; top: 4px; right: 8px; border: 0 !important; background: transparent !important; min-height: 0; font-size: 16px; color: #aaa !important; }
   #ck-memo { display: none; position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 10000;
     width: min(900px, calc(100vw - 16px)); height: min(46vh, 520px); flex-direction: column; gap: 8px;
-    background: #fff !important; border: 2px solid #ff9aa8 !important; border-radius: 20px !important; padding: 10px !important;
+    background: #fff !important; border: 2px solid #ff9aa8 !important; border-radius: 20px !important; padding: 0 10px 10px !important;
     box-shadow: 0 10px 30px rgba(0,0,0,.18) !important; box-sizing: border-box; }
   #ck-memo.open { display: flex; }
-  #ck-memo.big { height: calc(100vh - 70px); height: calc(100dvh - 70px); }
-  #ck-memo .cm-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  #ck-memo .cm-grip { flex: none; height: 22px; display: flex; align-items: center; justify-content: center; cursor: ns-resize; touch-action: none; margin: 0 -10px -4px; }
+  #ck-memo .cm-grip::before { content: ''; width: 48px; height: 5px; border-radius: 3px; background: #ff9aa8; }
+  #ck-memo .cm-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: none; }
   #ck-memo .cm-bar button { min-height: 36px; padding: 0 12px; border-radius: 14px !important; border: 2px solid #ff9aa8 !important;
     background: #fff !important; color: #444 !important; font-size: 14px; cursor: pointer; }
   #ck-memo .cm-bar button.on { background: #fff5f6 !important; border-color: #e0404f !important; color: #e0404f !important; }
   #ck-memo .cm-bar .cm-dot { width: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
   #ck-memo .cm-bar .cm-dot i { width: 16px; height: 16px; border-radius: 50%; display: block; }
+  #ck-memo .cm-bar .cm-hlb { width: auto; padding: 0 10px; gap: 5px; }
+  #ck-memo .cm-bar .cm-hlb i { width: 18px; height: 10px; border-radius: 3px; }
   #ck-memo .cm-bar .cm-gap { flex: 1; }
-  #ck-memo canvas { flex: 1; width: 100%; min-height: 0; border-radius: 14px; touch-action: none; cursor: crosshair;
-    background-color: #fff; background-image: linear-gradient(#fff5f6 1px, transparent 1px); background-size: 100% 28px; border: 1px solid #ff9aa8; }
+  #ck-memo .cm-wrap { flex: 1; min-height: 0; position: relative; overflow: hidden; border-radius: 14px; border: 1px solid #ff9aa8;
+    background-color: #fff; background-image: linear-gradient(#fff5f6 1px, transparent 1px); background-size: 100% 28px; }
+  #ck-memo canvas { position: absolute; left: 0; top: 0; width: 100%; touch-action: none; cursor: crosshair; display: block; }
+  #ck-memo canvas.cm-hl { pointer-events: none; opacity: .42; mix-blend-mode: multiply; }
   @media (max-width: 600px) { #pp-deco #ck-timer, #pp-deco .ck-ibtn { font-size: 12px; padding: 2px 7px; } }
 
   `;
@@ -400,19 +405,25 @@
 
 
   // ---------- 손글씨 메모 (애플펜슬) : 문제마다 따로 저장 ----------
-  const M_IDX = 'ck-memo-idx', M_PRE = 'ck-memo:';
-  let mKey = '', mTool = '#222', mDraw = null, mPen = false, mUndo = [], mInk = false, mSaveT = 0;
+  const M_IDX = 'ck-memo-idx', M_PRE = 'ck-memo:', M_H = 'ck-memo-h';
+  const HL = '#ffd400', HL_A = 0.42;
+  let mKey = '', mTool = '#222', mDraw = null, mPen = false, mUndo = [], mInk = false, mSaveT = 0, mBigFrom = 0;
   const mKeyNow = () => { const p = tProblem(); return p ? p.key : 'etc'; };
-  function mCv() { return document.querySelector('#ck-memo canvas'); }
+  const mCv = () => document.querySelector('#ck-memo canvas.cm-main');
+  const mHl = () => document.querySelector('#ck-memo canvas.cm-hl');
+  // 캔버스는 화면 높이만큼 크게 잡아 두고, 메모장 높이를 줄이면 아래가 가려지기만 해요 (줄였다 늘려도 글씨가 안 잘림)
   function mFit() {
-    const cv = mCv(); if (!cv) return;
-    const r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1;
-    const w = Math.round(r.width * d), h = Math.round(r.height * d);
-    if (!w || !h || (cv.width === w && cv.height === h)) return;
+    const cv = mCv(), hl = mHl(); if (!cv) return;
+    const wrap = cv.parentNode, d = window.devicePixelRatio || 1;
+    const cw = wrap.clientWidth, ch = Math.max(screen.height || 0, screen.width || 0, innerHeight);
+    if (!cw) return;
+    const w = Math.round(cw * d), h = Math.round(ch * d);
+    for (const c of [cv, hl]) c.style.height = ch + 'px';
+    if (cv.width === w && cv.height === h) return;
     const tmp = document.createElement('canvas'); tmp.width = cv.width; tmp.height = cv.height;
     if (cv.width && cv.height) tmp.getContext('2d').drawImage(cv, 0, 0);
-    cv.width = w; cv.height = h;
-    const ctx = cv.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(tmp, 0, 0); ctx.setTransform(d, 0, 0, d, 0, 0);
+    for (const c of [cv, hl]) { c.width = w; c.height = h; c.getContext('2d').setTransform(d, 0, 0, d, 0, 0); }
+    const ctx = cv.getContext('2d'); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(tmp, 0, 0); ctx.restore();
   }
   function mSave() {
     const cv = mCv(); if (!cv || !mKey) return;
@@ -430,33 +441,46 @@
     } catch (e) {}
   }
   const mSaveSoon = () => { clearTimeout(mSaveT); mSaveT = setTimeout(mSave, 600); };
+  function mClear(c) { const x = c.getContext('2d'); x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.width, c.height); x.restore(); }
   function mLoad(key) {
     const cv = mCv(); if (!cv) return;
     mFit(); mKey = key; mUndo = []; mInk = false;
-    const ctx = cv.getContext('2d'); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.restore();
+    mClear(cv); mClear(mHl());
     let url = null; try { url = localStorage.getItem(M_PRE + key); } catch (e) {}
     if (!url) return;
     const img = new Image();
-    img.onload = () => { if (mKey !== key) return; ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(img, 0, 0); ctx.restore(); mInk = true; };
+    img.onload = () => { if (mKey !== key) return; const ctx = cv.getContext('2d'); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(img, 0, 0); ctx.restore(); mInk = true; };
     img.src = url;
+  }
+  const mMaxH = () => Math.max(160, innerHeight - 60);
+  function mSetH(h, keep) {
+    const box = document.getElementById('ck-memo'); if (!box) return;
+    h = Math.round(Math.min(mMaxH(), Math.max(160, h)));
+    box.style.height = h + 'px';
+    if (keep) try { localStorage.setItem(M_H, String(h)); } catch (e) {}
+    const big = box.querySelector('[data-a=big]');
+    if (big) { const on = h >= mMaxH() - 4; big.textContent = on ? '작게' : '크게'; big.classList.toggle('on', on); }
   }
   function mToggle(open) {
     const box = document.getElementById('ck-memo'), btn = document.getElementById('ck-memo-btn'); if (!box) return;
     const on = open === undefined ? !box.classList.contains('open') : open;
     if (!on && box.classList.contains('open')) { clearTimeout(mSaveT); mSave(); }
     box.classList.toggle('open', on); if (btn) btn.classList.toggle('open', on);
-    if (on) mLoad(mKeyNow());
+    if (on) { const h = +(localStorage.getItem(M_H) || 0); if (h) mSetH(h); mLoad(mKeyNow()); }
   }
   function mMount() {
     if (document.getElementById('ck-memo') || !document.body) return;
     const box = document.createElement('div'); box.id = 'ck-memo';
     box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', '손글씨 메모');
     const cols = [['#222', '검정'], ['#e0404f', '빨강'], ['#1d66e9', '파랑']];
-    box.innerHTML = '<div class="cm-bar">' + cols.map(([c, n], i) => '<button type="button" class="cm-dot' + (i ? '' : ' on') + '" data-c="' + c + '" aria-label="' + n + ' 펜"><i style="background:' + c + '"></i></button>').join('') +
+    box.innerHTML = '<div class="cm-grip" title="끌어서 높이 조절" aria-label="메모장 높이 조절"></div><div class="cm-bar">' +
+      cols.map(([c, n], i) => '<button type="button" class="cm-dot' + (i ? '' : ' on') + '" data-c="' + c + '" aria-label="' + n + ' 펜"><i style="background:' + c + '"></i></button>').join('') +
+      '<button type="button" class="cm-dot cm-hlb" data-c="hl" aria-label="형광펜"><i style="background:' + HL + '"></i>형광펜</button>' +
       '<button type="button" data-a="erase">지우개</button><button type="button" data-a="undo">되돌리기</button><button type="button" data-a="clear">다 지우기</button>' +
-      '<span class="cm-gap"></span><button type="button" data-a="big">크게</button><button type="button" data-a="close">닫기</button></div><canvas></canvas>';
+      '<span class="cm-gap"></span><button type="button" data-a="big">크게</button><button type="button" data-a="close">닫기</button></div>' +
+      '<div class="cm-wrap"><canvas class="cm-main"></canvas><canvas class="cm-hl"></canvas></div>';
     document.body.appendChild(box);
-    const cv = box.querySelector('canvas'), ctx = cv.getContext('2d');
+    const cv = box.querySelector('.cm-main'), ctx = cv.getContext('2d'), hl = box.querySelector('.cm-hl'), hctx = hl.getContext('2d');
     const snap = () => { mUndo.push(ctx.getImageData(0, 0, cv.width, cv.height)); if (mUndo.length > 15) mUndo.shift(); };
     box.querySelector('.cm-bar').addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
@@ -465,10 +489,20 @@
         box.querySelectorAll('.cm-dot, [data-a=erase]').forEach(x => x.classList.toggle('on', x === b));
       }
       if (b.dataset.a === 'undo' && mUndo.length) { ctx.putImageData(mUndo.pop(), 0, 0); mInk = true; mSaveSoon(); }
-      if (b.dataset.a === 'clear') { snap(); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.restore(); mInk = false; mSaveSoon(); }
-      if (b.dataset.a === 'big') { mSave(); box.classList.toggle('big'); b.classList.toggle('on', box.classList.contains('big')); b.textContent = box.classList.contains('big') ? '작게' : '크게'; requestAnimationFrame(() => mFit()); }
+      if (b.dataset.a === 'clear') { snap(); mClear(cv); mInk = false; mSaveSoon(); }
+      if (b.dataset.a === 'big') {
+        const cur = box.getBoundingClientRect().height;
+        if (cur >= mMaxH() - 4) mSetH(mBigFrom || Math.min(innerHeight * 0.46, 520), true);
+        else { mBigFrom = cur; mSetH(mMaxH(), true); }
+      }
       if (b.dataset.a === 'close') mToggle(false);
     });
+    // 위쪽 손잡이를 끌어서 높이 조절
+    const grip = box.querySelector('.cm-grip'); let gr = null;
+    grip.addEventListener('pointerdown', (e) => { e.preventDefault(); try { grip.setPointerCapture(e.pointerId); } catch (er) {} gr = { id: e.pointerId, y: e.clientY, h: box.getBoundingClientRect().height }; });
+    grip.addEventListener('pointermove', (e) => { if (gr && e.pointerId === gr.id) { e.preventDefault(); mSetH(gr.h - (e.clientY - gr.y)); } });
+    const gEnd = (e) => { if (gr && e.pointerId === gr.id) { gr = null; mSetH(box.getBoundingClientRect().height, true); } };
+    grip.addEventListener('pointerup', gEnd); grip.addEventListener('pointercancel', gEnd);
     const pt = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, p: e.pressure || 0.5 }; };
     const seg = (a, b, type) => {
       ctx.save();
@@ -477,24 +511,38 @@
       ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.restore();
     };
+    // 형광펜: 한 획을 통째로 다시 그려서 겹치는 곳이 진해지지 않게, 끝나면 글씨 밑에 깔리듯 섞어요
+    const hlDraw = (pts) => {
+      mClear(hl); hctx.save(); hctx.strokeStyle = HL; hctx.lineWidth = 18; hctx.lineCap = 'round'; hctx.lineJoin = 'round';
+      hctx.beginPath(); hctx.moveTo(pts[0].x, pts[0].y); for (const q of pts) hctx.lineTo(q.x, q.y);
+      if (pts.length === 1) hctx.lineTo(pts[0].x + 0.01, pts[0].y);
+      hctx.stroke(); hctx.restore();
+    };
+    const hlCommit = () => {
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = HL_A; ctx.globalCompositeOperation = 'multiply';
+      ctx.drawImage(hl, 0, 0); ctx.restore(); mClear(hl);
+    };
     cv.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'pen') mPen = true;
       else if (e.pointerType === 'touch' && mPen) return; // 펜슬을 한 번 쓰면 손가락·손바닥은 무시
       e.preventDefault(); mFit(); snap();
       try { cv.setPointerCapture(e.pointerId); } catch (er) {}
-      const p = pt(e); mDraw = { id: e.pointerId, last: p, type: e.pointerType };
-      seg(p, { x: p.x + 0.01, y: p.y, p: p.p }, e.pointerType); if (mTool !== 'erase') mInk = true;
+      const p = pt(e); mDraw = { id: e.pointerId, last: p, type: e.pointerType, pts: [p] };
+      if (mTool === 'hl') hlDraw(mDraw.pts);
+      else seg(p, { x: p.x + 0.01, y: p.y, p: p.p }, e.pointerType);
+      if (mTool !== 'erase') mInk = true;
     });
     cv.addEventListener('pointermove', (e) => {
       if (!mDraw || e.pointerId !== mDraw.id) return;
       e.preventDefault();
       const list = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
-      for (const ev of (list.length ? list : [e])) { const p = pt(ev); seg(mDraw.last, p, mDraw.type); mDraw.last = p; }
+      for (const ev of (list.length ? list : [e])) { const p = pt(ev); if (mTool === 'hl') mDraw.pts.push(p); else seg(mDraw.last, p, mDraw.type); mDraw.last = p; }
+      if (mTool === 'hl') hlDraw(mDraw.pts);
     });
-    const end = (e) => { if (mDraw && e.pointerId === mDraw.id) { mDraw = null; mSaveSoon(); } };
+    const end = (e) => { if (mDraw && e.pointerId === mDraw.id) { if (mTool === 'hl') hlCommit(); mDraw = null; mSaveSoon(); } };
     cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
-    box.addEventListener('touchmove', (e) => { if (e.target === cv) e.preventDefault(); }, { passive: false });
-    addEventListener('resize', () => { if (box.classList.contains('open')) mFit(); });
+    box.addEventListener('touchmove', (e) => { if (e.target === cv || e.target === grip) e.preventDefault(); }, { passive: false });
+    addEventListener('resize', () => { if (box.classList.contains('open')) { mFit(); const h = box.getBoundingClientRect().height; if (h > mMaxH()) mSetH(mMaxH()); } });
   }
 
   function tMount() {
