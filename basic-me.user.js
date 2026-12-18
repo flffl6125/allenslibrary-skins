@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         알렌의서재 기본 스킨 (내 전용)
 // @namespace    allenslibrary-basic-me
-// @version      1.5.1
+// @version      1.5.2
 // @description  기본 스킨 + 문제별 타이머 · 계산기 · 손글씨 메모 (개인용)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
@@ -122,7 +122,6 @@
   #pp-edit #pp-e-save { background: #1d66e9 !important; border-color: #1d66e9 !important; color: #fff !important; }
   
   /* ---------- 문제별 타이머 · 계산기 · 메모 ---------- */
-  html, html * { -webkit-tap-highlight-color: transparent !important; }
   #ck-tools { position: fixed; top: 8px; left: 50%; z-index: 9999; display: flex; align-items: center; gap: 3px; pointer-events: none; white-space: nowrap; visibility: hidden; }
   #ck-tools.placed { visibility: visible; }
   #ck-tools #ck-timer, #ck-tools .ck-ibtn { pointer-events: auto; cursor: pointer; display: none; align-items: center; gap: 2px; margin: 0;
