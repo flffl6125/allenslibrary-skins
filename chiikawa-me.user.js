@@ -825,7 +825,7 @@
   // ---------- 오늘 푼 문제: 알렌의서재 서버 기록(프로필 '일간 분석')이라 기기 상관없이 같아요 ----------
   let tdBusy = false, tdLast = 0;
   function tdFetch() {
-    if (tdBusy) return; tdBusy = true; tdLast = Date.now();
+    if (tdBusy || typeof fetch !== 'function') return; tdBusy = true; tdLast = Date.now();
     fetch('https://api.allenslibrary.com/timer/daily-status', { credentials: 'include' })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
