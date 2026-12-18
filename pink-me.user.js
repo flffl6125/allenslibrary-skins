@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         알렌의서재 핑크 공주 스킨 (내 전용)
 // @namespace    allenslibrary-pink-me
-// @version      1.7.0
+// @version      1.8.0
 // @description  핑크 공주 스킨 + 문제별 타이머 · 계산기 · 손글씨 메모 (개인용)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
@@ -151,8 +151,10 @@
   /* ---------- 문제별 타이머 · 계산기 · 메모 ---------- */
   #pp-deco #ck-tools { display: flex; align-items: center; gap: 3px; pointer-events: none; margin-left: 2px; }
   #pp-deco #ck-tools #ck-timer { order: 3; }
+  #pp-deco #ck-tools #ck-today { order: 4; cursor: default; }
+  #pp-deco #ck-tools #ck-today.on { display: inline-flex; }
   #pp-deco.ck-tight > :not(#pp-banner):not(#ck-tools) { display: none !important; }
-  #pp-deco #ck-tools #ck-timer, #pp-deco #ck-tools .ck-ibtn { pointer-events: auto; cursor: pointer; display: none; align-items: center; gap: 2px; margin: 0;
+  #pp-deco #ck-tools #ck-timer, #pp-deco #ck-tools #ck-today, #pp-deco #ck-tools .ck-ibtn { pointer-events: auto; cursor: pointer; display: none; align-items: center; gap: 2px; margin: 0;
     width: auto; height: auto; background-image: none; animation: none; transform: none;
     padding: 2px 5px; border-radius: 999px !important; font-size: 13px; letter-spacing: -0.2px; background: #fff !important; border: 2px solid #ff8fbf !important; color: #d6337a !important;
     font-variant-numeric: tabular-nums; white-space: nowrap; user-select: none; -webkit-user-select: none; line-height: 1.4; }
@@ -165,7 +167,7 @@
   #pp-deco #ck-tools #ck-timer.long { border-color: #f3a3b5 !important; color: #c45570 !important; }
   #pp-deco #ck-tools #ck-timer.done { background: #fff0f6 !important; border-style: dashed !important; }
   #pp-deco #ck-tools #ck-timer.paused { opacity: .55; }
-  #pp-deco #ck-tools #ck-timer, #ck-calc, #ck-calc *, #ck-memo, #ck-memo * { font-family: 'Jua', 'Gaegu', sans-serif !important; }
+  #pp-deco #ck-tools #ck-timer, #pp-deco #ck-tools #ck-today, #ck-calc, #ck-calc *, #ck-memo, #ck-memo * { font-family: 'Jua', 'Gaegu', sans-serif !important; }
   #ck-calc { display: none; position: fixed; top: 52px; left: 50%; transform: translateX(-50%); z-index: 10000; width: min(280px, calc(100vw - 24px));
     background: #fff !important; border: 2px solid #ff8fbf !important; border-radius: 20px !important; padding: 12px !important;
     box-shadow: 0 10px 30px rgba(0,0,0,.15) !important; touch-action: manipulation; }
@@ -201,7 +203,7 @@
     background-color: #fff; background-image: linear-gradient(#fff0f6 1px, transparent 1px); background-size: 100% 28px; }
   #ck-memo canvas { position: absolute; left: 0; top: 0; width: 100%; touch-action: none; cursor: crosshair; display: block; }
   #ck-memo canvas.cm-hl { pointer-events: none; opacity: .42; mix-blend-mode: multiply; }
-  @media (max-width: 600px) { #pp-deco #ck-tools #ck-timer { font-size: 12px; padding: 2px 4px; } #pp-deco #ck-tools .ck-ibtn { padding: 2px 3px; } }
+  @media (max-width: 600px) { #pp-deco #ck-tools #ck-timer, #pp-deco #ck-tools #ck-today { font-size: 12px; padding: 2px 4px; } #pp-deco #ck-tools .ck-ibtn { padding: 2px 3px; } }
 
   `;
 
@@ -679,6 +681,28 @@
     tools.classList.add('placed');
   }
 
+
+  // ---------- 오늘 푼 문제: 알렌의서재 서버 기록(프로필 '일간 분석')이라 기기 상관없이 같아요 ----------
+  let tdBusy = false, tdLast = 0;
+  function tdFetch() {
+    if (tdBusy) return; tdBusy = true; tdLast = Date.now();
+    fetch('https://api.allenslibrary.com/timer/daily-status', { credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        const el = document.getElementById('ck-today'); if (!el) return;
+        const n = j && j.status && j.status.solvedProblemCount;
+        if (typeof n === 'number') { el.textContent = '오늘 ' + n + '문제'; el.classList.add('on'); }
+        else el.classList.remove('on'); // 로그인 안 됨·사이트 변경 등: 조용히 숨김
+      })
+      .catch(() => {})
+      .then(() => { tdBusy = false; });
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target && e.target.closest && e.target.closest('button');
+    if (b && btnText(b) === '정답 확인') { setTimeout(tdFetch, 1500); setTimeout(tdFetch, 5000); }
+  }, true);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tdFetch(); });
+
   function tMount() {
     if (!document.getElementById('pp-deco') || !document.body) return;
     let deco = document.getElementById('ck-tools');
@@ -708,11 +732,17 @@
       deco.appendChild(b);
       b.addEventListener('click', () => mToggle());
     }
+    if (!document.getElementById('ck-today')) {
+      const t = document.createElement('span');
+      t.id = 'ck-today'; t.title = '알렌의서재 프로필의 오늘 푼 문제 수 (계정 기준, 기기 상관없음)';
+      deco.appendChild(t); tdFetch();
+    }
     cMount(); mMount();
   }
   addEventListener('resize', () => { if (innerWidth !== ckW) ckPlace(); });
   setInterval(() => {
     tMount();
+    if (document.visibilityState === 'visible' && Date.now() - tdLast > 60000) tdFetch();
     const el = document.getElementById('ck-timer'); if (!el) return;
     const pr = tProblem();
     if (pr) {
