@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         알렌의서재 구름 친구 스킨 (내 전용)
 // @namespace    allenslibrary-cloud-me
-// @version      1.5.2
+// @version      1.5.3
 // @description  구름 친구 스킨 + 문제별 타이머 · 계산기 · 손글씨 메모 (개인용)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
@@ -606,7 +606,10 @@
 
   // ---------- 터치 기기(아이패드 등): 한 번 누른 선지·버튼에 남는 자국(호버 색) 없애기 ----------
   // 손가락·펜슬로 누르면 그 버튼이 계속 '마우스 올림' 상태로 남아서 색이 남아요. 터치 기기에선 그 스타일을 꺼요.
-  if (window.matchMedia && matchMedia('(hover: none)').matches) {
+  // 애플펜슬(호버 지원)이나 트랙패드가 있으면 아이패드도 '마우스 기기'로 잡혀서, 손가락·펜슬로 한 번이라도 누르면 켜요
+  let hvOn = false;
+  const hvStart = () => {
+    if (hvOn) return; hvOn = true;
     const hvSeen = new WeakMap();
     const hvFix = (rules) => {
       for (const r of rules) {
@@ -626,7 +629,10 @@
       const b = e.target && e.target.closest && e.target.closest('button, a, [role=button]');
       if (b && !b.closest('#ck-calc, #ck-memo, #pp-edit')) setTimeout(() => { try { b.blur(); } catch (er) {} }, 0);
     }, true);
-  }
+  };
+  if (window.matchMedia && matchMedia('(hover: none)').matches) hvStart();
+  addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' || e.pointerType === 'pen') hvStart(); }, true);
+  addEventListener('touchstart', hvStart, { capture: true, passive: true });
 
   // ---------- 버튼 자리: 사이트 버튼(나가기·제출하기 등)과 안 겹치는 곳을 찾아요 ----------
   function ckObstacles() {
