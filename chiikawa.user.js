@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         알렌의서재 먼작귀 간호사 스킨 🩺
+// @name         알렌의서재 먼작귀 클리닉 스킨 🩺
 // @namespace    allenslibrary-chiikawa
-// @version      4.1.4
-// @description  먼작귀 간호사 친구들 + 국시 D-day 스킨 (보기만 바뀌고, 풀이 기록은 그대로 사이트에 저장됨)
+// @version      4.1.5
+// @description  먼작귀 클리닉 친구들 + 국시 D-day 스킨 (보기만 바뀌고, 풀이 기록은 그대로 사이트에 저장됨)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
 // @run-at       document-start

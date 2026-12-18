@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         알렌의서재 가독성 먼작귀 스킨
 // @namespace    allenslibrary-rchi
-// @version      1.0.0
-// @description  먼작귀 간호사 스킨을 리디바탕 · 미색 배경으로 눈 편하게 (보기만 바뀌고, 풀이 기록은 그대로 사이트에 저장됨)
+// @version      1.0.1
+// @description  먼작귀 클리닉 스킨을 리디바탕 · 미색 배경으로 눈 편하게 (보기만 바뀌고, 풀이 기록은 그대로 사이트에 저장됨)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
 // @run-at       document-start

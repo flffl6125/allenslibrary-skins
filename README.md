@@ -8,7 +8,7 @@ Tampermonkey(PC·안드로이드 Firefox)나 Userscripts(아이패드·아이폰
 
 | 스킨 | 설치 |
 |---|---|
-| 먼작귀 간호사 | [설치하기](https://raw.githubusercontent.com/flffl6125/allenslibrary-skins/main/chiikawa.user.js) |
+| 먼작귀 클리닉 | [설치하기](https://raw.githubusercontent.com/flffl6125/allenslibrary-skins/main/chiikawa.user.js) |
 | 가독성 먼작귀 | [설치하기](https://raw.githubusercontent.com/flffl6125/allenslibrary-skins/main/rchi.user.js) |
 | 핑크 공주 | [설치하기](https://raw.githubusercontent.com/flffl6125/allenslibrary-skins/main/pink.user.js) |
 | 구름 친구 | [설치하기](https://raw.githubusercontent.com/flffl6125/allenslibrary-skins/main/cloud.user.js) |
