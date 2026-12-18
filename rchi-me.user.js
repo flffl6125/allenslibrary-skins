@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         알렌의서재 가독성 먼작귀 스킨 (내 전용)
 // @namespace    allenslibrary-rchi-me
-// @version      1.9.8
+// @version      1.9.9
 // @description  스킨 + 문제별 타이머 · 계산기 · 문제 위 필기 · 스와이프 (개인용)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
@@ -120,7 +120,7 @@
   #pp-banner { padding: 3px 12px; border-radius: 999px; font-size: 13px; }
   #pp-deco span { display: inline-flex; width: 34px; height: 34px; background: no-repeat center/contain; animation: ppfloat 3s ease-in-out infinite; }
   #pp-deco span.l { background-image: url("${CH.n_hachi}"); }
-  #pp-deco span.r { background-image: url("${CH.n_usagi}"); animation-delay: .5s; width: 40px; height: 40px; margin: -3px -1px; }
+  #pp-deco span.r { background-image: url("${CH.n_usagi}"); animation-delay: .5s; width: 38px; height: 38px; margin: -2px -1px; }
   @keyframes ppfloat { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-3px)} }
 
   /* ---------- 테마 (구름 친구 v3 그대로) ---------- */
