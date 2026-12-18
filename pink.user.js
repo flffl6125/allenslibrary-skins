@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         알렌의서재 핑크 공주 스킨 🎀
 // @namespace    allenslibrary-pink
-// @version      3.3.4
+// @version      3.3.5
 // @description  알렌의서재를 핑크 + 리본 테마로 (보기만 바뀌고, 풀이 기록은 그대로 사이트에 저장됨)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
@@ -228,6 +228,7 @@
     (document.head || document.documentElement).appendChild(st);
     const isNum = (t) => /^\s*(\/|\d+\s*\/\s*\d+)\s*$/.test(t || '');
     function mark() {
+      if (document.querySelector('.pp-pager')) return; // 이미 찾았으면 페이지 전체를 다시 훑지 않아요
       for (const el of document.querySelectorAll('p, span, div')) {
         if (el.children.length || !isNum(el.textContent) || el.closest('#pp-deco, #ck-calc, #ck-memo, .pp-pager')) continue;
         // 숫자 칸에서 위로 올라가며, 앞뒤 화살표(링크·버튼)를 함께 감싼 가장 바깥 작은 묶음을 찾아요
