@@ -444,7 +444,38 @@
   const M_MAX = 10000, HL = '#ffd400', HL_A = 0.42, MAXPX = 12e6;
   let mKey = '', mTool = '#222', mDraw = null, mPen = false, mSaveT = 0, mDirty = false;
   let mStrokes = [], mBase = null, mS = 1, mScroll = null;
-  const mKeyNow = () => { const p = tProblem(); return p ? 'ov:' + p.key : ''; };
+  // 문제 고유 번호(알렌의서재 problemId) 기준으로 저장해요. 모의고사·단원·오늘의 문제·복습·마이노트 어디서 열든 같은 문제면 같은 필기.
+  const PROB_RE = /\/exam\/\d+\/(?:problem|review)(?:\/(?:wrong|marked))?\/\d+|\/study\/chapter\/\d+\/problem\/\d+|\/study\/today\/\d+\/(?:problem|review)\/\d+|\/mynote\/problems\/\d+/;
+  const isProbPage = () => PROB_RE.test(location.pathname);
+  let pidPath = '', pid = 0, pidAt = 0, pidAsk = '', pidDom = 0, pidDomN = 0;
+  function pidNow() {
+    const p = location.pathname;
+    if (p !== pidPath) { pidPath = p; pid = 0; pidAt = Date.now(); pidAsk = ''; pidDom = 0; pidDomN = 0; }
+    if (pid || !isProbPage()) return pid;
+    let m;
+    // 1) 주소에 번호가 들어 있는 화면
+    if ((m = /\/study\/chapter\/\d+\/problem\/(\d+)/.exec(p)) || (m = /\/study\/today\/\d+\/(?:problem|review)\/(\d+)/.exec(p)) || (m = /\/mynote\/problems\/(\d+)$/.exec(p))) return (pid = +m[1]);
+    // 2) 시험 문제·결과 다시 보기: 사이트 자료에서 'N번 문제 = 고유 번호' 한 번 물어보기
+    if ((m = /\/exam\/(\d+)\/(?:problem|review)\/(\d+)$/.exec(p))) {
+      if (pidAsk !== p && typeof fetch === 'function') {
+        pidAsk = p; const path = p;
+        fetch('https://api.allenslibrary.com/exams/' + m[1] + '/problems/' + m[2], { credentials: 'include' })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((j) => { const id = j && j.examProblem && j.examProblem.problemId; if (id && location.pathname === path) pid = +id; })
+          .catch(() => {});
+      }
+      return 0;
+    }
+    // 3) 오답·체크 복습: 화면의 '게시글 작성하기' 링크에 든 번호 (두 번 연속 같고 0.8초 지난 뒤에만)
+    const a = document.querySelector('a[href*="contentType=problem"][href*="contentId="]');
+    const id = a ? +(/contentId=(\d+)/.exec(a.getAttribute('href')) || [])[1] : 0;
+    if (id && id === pidDom) pidDomN++; else { pidDom = id; pidDomN = id ? 1 : 0; }
+    if (pidDomN >= 2 && Date.now() - pidAt > 800) pid = id;
+    return pid;
+  }
+  const mKeyNow = () => { const id = pidNow(); return id ? 'p:' + id : ''; };
+  // 예전(시험번호:문제번호)으로 저장된 필기 → 고유 번호로 옮기기
+  const mLegacyKey = () => { const m = /\/exam\/(\d+)\/problem\/(\d+)$/.exec(location.pathname); return m ? 'ov:' + m[1] + ':' + m[2] : ''; };
 
   // 저장소 (기기 안의 IndexedDB)
   let mDbP = null;
@@ -548,7 +579,15 @@
     cv.classList.toggle('hide', !key);
     ovFit(true); ovMark();
     if (!key) return;
-    mDb().then((db) => mReq(db.transaction('memos').objectStore('memos').get(key))).then((v) => {
+    const legacy = mLegacyKey();
+    mDb().then(async (db) => {
+      let v = await mReq(db.transaction('memos').objectStore('memos').get(key));
+      if (!v && legacy) {
+        const old = await mReq(db.transaction('memos').objectStore('memos').get(legacy));
+        if (old) { old.k = key; await mPut(db, old); await mReq(db.transaction('memos', 'readwrite').objectStore('memos').delete(legacy)); v = old; }
+      }
+      return v;
+    }).then((v) => {
       if (!v || !v.blob || mKey !== key) return;
       const url = URL.createObjectURL(v.blob), img = new Image();
       img.onload = () => { URL.revokeObjectURL(url); if (mKey !== key) return; mBase = { img, x: v.x || 0, y: v.y || 0, S: v.S || 1 }; ovRedraw(); ovMark(); };
@@ -558,7 +597,7 @@
   function mToggle(open) {
     const box = document.getElementById('ck-memo'), btn = document.getElementById('ck-memo-btn'), cv = ovCv(); if (!box || !cv) return;
     const on = open === undefined ? !box.classList.contains('open') : open;
-    if (on && !mKeyNow()) { alert('필기는 문제 화면에서 쓸 수 있어요.'); return; }
+    if (on && !mKeyNow()) { alert(isProbPage() ? '문제를 불러오는 중이에요. 잠시 후 다시 눌러주세요.' : '필기는 문제 화면에서 쓸 수 있어요.'); return; }
     box.classList.toggle('open', on); if (btn) btn.classList.toggle('open', on); cv.classList.toggle('on', on);
     if (on) { if (mKey !== mKeyNow()) mLoad(mKeyNow()); else ovFit(); }
     else { clearTimeout(mSaveT); mSave(); }
@@ -646,10 +685,15 @@
     return 0;
   }
   function swGo(d) {
-    const m = /\/exam\/(\d+)\/problem\/(\d+)/.exec(location.pathname); if (!m) return false;
+    // 사이트에 '다음 문제'/'이전 문제' 링크·버튼이 있으면 그걸 눌러요 (복습·단원 화면 등)
+    const want = d > 0 ? '다음 문제' : '이전 문제';
+    const lk = [...document.querySelectorAll('a[aria-label], button[aria-label], a[title], button[title]')].find(x => (x.getAttribute('aria-label') || x.getAttribute('title')) === want && !x.closest('#pp-deco') && !x.disabled);
+    if (lk) { lk.click(); return true; }
+    const m = /\/exam\/(\d+)\/(?:problem|review)\/(\d+)$/.exec(location.pathname); if (!m) return false;
+    const kind = location.pathname.includes('/review/') ? 'review' : 'problem';
     const n = +m[2] + d, tot = swTotal();
     if (n < 1 || (tot && n > tot)) return false;
-    const href = '/exam/' + m[1] + '/problem/' + n;
+    const href = '/exam/' + m[1] + '/' + kind + '/' + n;
     const a = [...document.querySelectorAll('a[href]')].find(x => x.pathname === href && !x.closest('#pp-deco'));
     if (a) a.click(); else location.href = href;
     return true;
@@ -662,7 +706,7 @@
   let sw = null;
   document.addEventListener('touchstart', (e) => {
     sw = null;
-    if (e.touches.length !== 1 || !tProblem()) return;
+    if (e.touches.length !== 1 || !isProbPage()) return;
     const t = e.target;
     if (t.closest && t.closest('input, textarea, select, [contenteditable], #ck-calc, #ck-memo, #pp-edit, #ck-ov.on')) return;
     if (window.getSelection && String(getSelection()).length) return;
