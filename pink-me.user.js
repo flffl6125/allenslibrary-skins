@@ -752,7 +752,7 @@
       .then((j) => {
         const el = document.getElementById('ck-today'); if (!el) return;
         const n = j && j.status && j.status.solvedProblemCount;
-        if (typeof n === 'number') { tdN = n; tdText(); el.classList.add('on'); }
+        if (typeof n === 'number') { const first = !el.classList.contains('on'); tdN = n; tdText(); el.classList.add('on'); if (first) { ckX = null; ckPlace(true); } }
         else el.classList.remove('on'); // 로그인 안 됨·사이트 변경 등: 조용히 숨김
       })
       .catch(() => {})
