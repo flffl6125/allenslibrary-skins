@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         알렌의서재 딸기 우유 스킨 (내 전용)
 // @namespace    allenslibrary-berry-me
-// @version      1.4.0
+// @version      1.4.1
 // @description  딸기 우유 스킨 + 문제별 타이머 · 계산기 · 손글씨 메모 (개인용)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
@@ -147,14 +147,14 @@
   #pp-edit #pp-e-save { background: #e0404f !important; border-color: #e0404f !important; color: #fff !important; }
   
   /* ---------- 문제별 타이머 · 계산기 · 메모 ---------- */
-  #ck-tools { position: fixed; top: 8px; left: 50%; z-index: 9999; display: flex; align-items: center; gap: 4px; pointer-events: none; white-space: nowrap; visibility: hidden; }
+  #ck-tools { position: fixed; top: 8px; left: 50%; z-index: 9999; display: flex; align-items: center; gap: 3px; pointer-events: none; white-space: nowrap; visibility: hidden; }
   #ck-tools.placed { visibility: visible; }
-  #ck-tools #ck-timer, #ck-tools .ck-ibtn { pointer-events: auto; cursor: pointer; display: none; align-items: center; gap: 4px; margin: 0;
+  #ck-tools #ck-timer, #ck-tools .ck-ibtn { pointer-events: auto; cursor: pointer; display: none; align-items: center; gap: 2px; margin: 0;
     width: auto; height: auto; background-image: none; animation: none; transform: none;
-    padding: 3px 10px; border-radius: 999px !important; font-size: 13px; background: #fff !important; border: 2px solid #ff9aa8 !important; color: #e0404f !important;
+    padding: 2px 5px; border-radius: 999px !important; font-size: 13px; letter-spacing: -0.2px; background: #fff !important; border: 2px solid #ff9aa8 !important; color: #e0404f !important;
     font-variant-numeric: tabular-nums; white-space: nowrap; user-select: none; -webkit-user-select: none; line-height: 1.4; }
-  #ck-tools .ck-ibtn { display: inline-flex; padding: 4px 8px; }
-  #ck-tools .ck-ibtn svg { width: 17px; height: 17px; display: block; fill: none !important; stroke: currentColor !important; }
+  #ck-tools .ck-ibtn { display: inline-flex; padding: 3px 4px; }
+  #ck-tools .ck-ibtn svg { width: 16px; height: 16px; display: block; fill: none !important; stroke: currentColor !important; }
   #ck-tools .ck-ibtn svg * { fill: none !important; stroke: currentColor !important; }
   #ck-tools .ck-ibtn.open { background: #e0404f !important; color: #fff !important; }
   #ck-tools #ck-timer.on { display: inline-flex; }
@@ -198,7 +198,7 @@
     background-color: #fff; background-image: linear-gradient(#fff5f6 1px, transparent 1px); background-size: 100% 28px; }
   #ck-memo canvas { position: absolute; left: 0; top: 0; width: 100%; touch-action: none; cursor: crosshair; display: block; }
   #ck-memo canvas.cm-hl { pointer-events: none; opacity: .42; mix-blend-mode: multiply; }
-  @media (max-width: 600px) { #ck-tools #ck-timer, #ck-tools .ck-ibtn { font-size: 12px; padding: 2px 7px; } }
+  @media (max-width: 600px) { #ck-tools #ck-timer { font-size: 12px; padding: 2px 4px; } #ck-tools .ck-ibtn { padding: 2px 3px; } }
 
   `;
 
@@ -298,7 +298,7 @@
     if (!pr) { el.classList.remove('on'); return; }
     el.classList.add('on');
     const sec = rec ? rec.s : 0;
-    el.textContent = '⏱ ' + pr.n + '번 ' + (rec && rec.done && !sec ? '–' : tFmt(sec) + (rec && rec.done ? ' ✓' : tPaused ? ' ⏸' : ''));
+    el.textContent = '⏱' + pr.n + '번 ' + (rec && rec.done && !sec ? '–' : tFmt(sec) + (rec && rec.done ? '✓' : tPaused ? '⏸' : ''));
     el.classList.toggle('warn', sec >= 60 && sec < 120);
     el.classList.toggle('long', sec >= 120);
     el.classList.toggle('done', !!(rec && rec.done));
@@ -570,11 +570,20 @@
     // 페이지가 그려지는 처음 몇 초 + 그 뒤 5초마다, 맨 위에 있을 때만 다시 계산 (스크롤 중엔 그대로)
     if (!force && (scrollY > 5 || (ckPlaceN > 8 && ckPlaceN % 5))) return;
     const d = deco.getBoundingClientRect(), tw = tools.offsetWidth, th = tools.offsetHeight; if (!tw) return;
-    const cy = Math.max(4, d.top + d.height / 2 - th / 2), below = d.bottom + 6;
-    const cands = [[d.right + 6, cy], [d.left - 6 - tw, cy], [innerWidth / 2 - tw / 2, below], [innerWidth - tw - 10, below], [10, below]];
+    const y = Math.max(4, d.top + d.height / 2 - th / 2);
+    // 아래로는 절대 안 내려가요: 위쪽 줄에서 응원 문구 바로 옆부터 바깥쪽으로 빈자리를 찾고, 없으면 제일 덜 겹치는 곳
     const obs = ckObstacles();
-    const hit = (x, y) => x < 4 || x + tw > innerWidth - 4 || obs.some(r => x < r.right + 6 && x + tw > r.left - 6 && y < r.bottom + 3 && y + th > r.top - 3);
-    const p = cands.find(([x, y]) => !hit(x, y)) || [innerWidth / 2 - tw / 2, innerHeight - th - 14];
+    const over = (x) => obs.reduce((a, r) => a + Math.max(0, Math.min(x + tw, r.right + 4) - Math.max(x, r.left - 4)) * (y < r.bottom + 2 && y + th > r.top - 2 ? 1 : 0), 0);
+    const xs = [];
+    for (let x = d.right + 4; x + tw <= innerWidth - 4; x += 6) xs.push(x);
+    const ls = [];
+    for (let x = d.left - 4 - tw; x >= 4; x -= 6) ls.push(x);
+    const order = [];
+    for (let i = 0; i < Math.max(xs.length, ls.length); i++) { if (i < xs.length) order.push(xs[i]); if (i < ls.length) order.push(ls[i]); }
+    if (!order.length) order.push(Math.max(4, innerWidth - tw - 4));
+    let best = order[0], bo = Infinity;
+    for (const x of order) { const o = over(x); if (o === 0) { best = x; break; } if (o < bo) { bo = o; best = x; } }
+    const p = [best, y];
     tools.style.left = Math.round(p[0]) + 'px'; tools.style.top = Math.round(p[1]) + 'px';
     tools.classList.add('placed');
   }
