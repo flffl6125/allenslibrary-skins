@@ -152,8 +152,8 @@
 
   /* ---------- 새로 추가: 구름 대신 떠다니는 간호사 친구들 ---------- */
   #ck-sky { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
-  #ck-sky i { position: absolute; opacity: .8; }
-  html.ck-problem #ck-sky i { opacity: .22; }   /* 문제 풀이 화면에선 글씨 방해 안 되게 흐리게 */
+  #ck-sky i { position: absolute; opacity: .32; }
+  html.ck-problem #ck-sky i { opacity: .16; }   /* 문제 풀이 화면에선 글씨 방해 안 되게 흐리게 */
   #ck-sky i b { display: block; width: 100%; height: 100%; background: no-repeat center/contain; animation: ck-bob 2.6s ease-in-out infinite; }
   @keyframes ck-bob { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-5px) } }
 
