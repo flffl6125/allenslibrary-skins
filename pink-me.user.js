@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         알렌의서재 핑크 공주 스킨 (내 전용)
 // @namespace    allenslibrary-pink-me
-// @version      1.5.4
+// @version      1.6.1
 // @description  핑크 공주 스킨 + 문제별 타이머 · 계산기 · 손글씨 메모 (개인용)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
@@ -151,6 +151,7 @@
   /* ---------- 문제별 타이머 · 계산기 · 메모 ---------- */
   #ck-tools { position: fixed; top: 8px; left: 50%; z-index: 9999; display: flex; align-items: center; gap: 3px; pointer-events: none; white-space: nowrap; visibility: hidden; }
   #ck-tools.placed { visibility: visible; }
+  #pp-deco.ck-tight > :not(#pp-banner) { display: none !important; }
   #ck-tools #ck-timer, #ck-tools .ck-ibtn { pointer-events: auto; cursor: pointer; display: none; align-items: center; gap: 2px; margin: 0;
     width: auto; height: auto; background-image: none; animation: none; transform: none;
     padding: 2px 5px; border-radius: 999px !important; font-size: 13px; letter-spacing: -0.2px; background: #fff !important; border: 2px solid #ff8fbf !important; color: #d6337a !important;
@@ -647,6 +648,7 @@
       if (cs.visibility === 'hidden' || cs.pointerEvents === 'none' || +cs.opacity === 0) continue;
       if (/^(P|H\d)$/.test(el.tagName)) { const rg = document.createRange(); rg.selectNodeContents(el); r = rg.getBoundingClientRect(); if (!r.width) continue; }
       if (r.width > innerWidth * 0.6) continue;
+      r = { left: r.left, right: r.right, top: r.top, bottom: r.bottom, w: el.matches('button, a, input, select, [role=button]') || el.closest('button, a, [role=button]') ? 20 : 1 };
       out.push(r);
     }
     return out;
@@ -654,31 +656,29 @@
   let ckPlaceN = 0, ckPath = '', ckW = 0, ckX = null;
   function ckPlace(force) {
     const tools = document.getElementById('ck-tools'), deco = document.getElementById('pp-deco'); if (!tools || !deco) return;
-    if (location.pathname !== ckPath || innerWidth !== ckW) { if (innerWidth !== ckW) ckX = null; ckPath = location.pathname; ckW = innerWidth; ckPlaceN = 0; }
+    if (location.pathname !== ckPath || innerWidth !== ckW) { if (innerWidth !== ckW) { ckX = null; deco.classList.remove('ck-tight'); } ckPath = location.pathname; ckW = innerWidth; ckPlaceN = 0; }
     ckPlaceN++;
     // 페이지를 옮기거나 화면 폭이 바뀐 뒤 처음 몇 초 동안만, 맨 위에 있을 때 자리를 잡고 그다음엔 고정 (스크롤해도 안 움직임)
-    if (scrollY > 5 || (ckPlaceN > 6 && tools.classList.contains('placed'))) return;
-    const d = deco.getBoundingClientRect(), tw = tools.offsetWidth, th = tools.offsetHeight; if (!tw) return;
-    const y = Math.max(4, d.top + d.height / 2 - th / 2);
-    // 아래로는 절대 안 내려가요: 위쪽 줄에서 응원 문구 바로 옆부터 바깥쪽으로 빈자리를 찾고, 없으면 제일 덜 겹치는 곳
+    if (!force && (scrollY > 5 || (ckPlaceN > 6 && tools.classList.contains('placed')))) return;
+    // 응원 문구 + 타이머·계산기·메모를 한 줄로 묶어서, 가운데에서 시작해 사이트 버튼(나가기·제출하기 등)과 안 겹치는 곳으로 옮겨요
+    // 순서: [타이머 계산기 메모][응원 문구]  — 타이머가 길어지면 왼쪽(빈 쪽)으로 늘어나요
+    const d = deco.getBoundingClientRect(), dw = d.width, tw = tools.offsetWidth, th = tools.offsetHeight; if (!tw || !dw) return;
+    const GAP = 4, SLACK = 28, W = tw + GAP + dw;
+    const y = Math.max(4, d.top + d.height / 2 - th / 2), top = Math.min(d.top, y), bot = Math.max(d.bottom, y + th);
     const obs = ckObstacles();
-    const over = (x) => obs.reduce((a, r) => a + Math.max(0, Math.min(x + tw, r.right + 4) - Math.max(x, r.left - 4)) * (y < r.bottom + 2 && y + th > r.top - 2 ? 1 : 0), 0);
-    const xs = [];
-    for (let x = d.right + 4; x + tw <= innerWidth - 4; x += 6) xs.push(x);
-    const ls = [];
-    for (let x = d.left - 4 - tw; x >= 4; x -= 6) ls.push(x);
-    const order = [];
-    for (let i = 0; i < Math.max(xs.length, ls.length); i++) { if (i < xs.length) order.push(xs[i]); if (i < ls.length) order.push(ls[i]); }
-    if (!order.length) order.push(Math.max(4, innerWidth - tw - 4));
+    const over = (x) => obs.reduce((a, r) => a + r.w * (top < r.bottom + 2 && bot > r.top - 2 ? Math.max(0, Math.min(x + W, r.right + 6) - Math.max(x - (r.w > 1 ? SLACK : 0), r.left - 6)) : 0), 0);
+    const lo = 4 + SLACK, hi = innerWidth - W - 4, mid = Math.min(hi, Math.max(lo, innerWidth / 2 - W / 2));
+    const order = [mid];
+    for (let k = 6; mid - k >= lo || mid + k <= hi; k += 6) { if (mid - k >= lo) order.push(mid - k); if (mid + k <= hi) order.push(mid + k); }
     let best = order[0], bo = Infinity;
-    if (ckX !== null && ckX >= 4 && ckX + tw <= innerWidth - 4 && over(ckX) === 0) best = ckX; // 지금 자리가 괜찮으면 그대로
+    if (ckX !== null && ckX >= lo && ckX <= hi && over(ckX) === 0) best = ckX; // 지금 자리가 괜찮으면 그대로
     else for (const x of order) { const o = over(x); if (o === 0) { best = x; break; } if (o < bo) { bo = o; best = x; } }
+    // 버튼과 겹칠 수밖에 없으면 응원 문구 양옆 장식(캐릭터 등)을 숨겨서 폭을 줄이고 다시 계산
+    if (over(best) >= 20 && !deco.classList.contains('ck-tight')) { deco.classList.add('ck-tight'); ckX = null; return ckPlace(true); }
     ckX = best;
-    const p = [best, y];
-    // 응원 문구 왼쪽에 둘 땐 오른쪽 끝을 고정해서, 타이머 글자가 길어져도 응원 문구 쪽으로 밀고 들어가지 않게
-    if (p[0] + tw <= d.left) { tools.style.left = 'auto'; tools.style.right = Math.round(innerWidth - p[0] - tw) + 'px'; }
-    else { tools.style.right = 'auto'; tools.style.left = Math.round(p[0]) + 'px'; }
-    tools.style.top = Math.round(p[1]) + 'px';
+    deco.style.left = Math.round(best + tw + GAP) + 'px'; deco.style.transform = 'none';
+    tools.style.left = 'auto'; tools.style.right = Math.round(innerWidth - best - tw) + 'px';
+    tools.style.top = Math.round(y) + 'px';
     tools.classList.add('placed');
   }
 
