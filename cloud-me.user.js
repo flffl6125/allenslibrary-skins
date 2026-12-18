@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         알렌의서재 구름 친구 스킨 (내 전용)
 // @namespace    allenslibrary-cloud-me
-// @version      1.6.1
+// @version      1.7.0
 // @description  구름 친구 스킨 + 문제별 타이머 · 계산기 · 손글씨 메모 (개인용)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
@@ -147,23 +147,23 @@
   #pp-edit #pp-e-save { background: #3a86c8 !important; border-color: #3a86c8 !important; color: #fff !important; }
   
   /* ---------- 문제별 타이머 · 계산기 · 메모 ---------- */
-  #ck-tools { position: fixed; top: 8px; left: 50%; z-index: 9999; display: flex; align-items: center; gap: 3px; pointer-events: none; white-space: nowrap; visibility: hidden; }
-  #ck-tools.placed { visibility: visible; }
-  #pp-deco.ck-tight > :not(#pp-banner) { display: none !important; }
-  #ck-tools #ck-timer, #ck-tools .ck-ibtn { pointer-events: auto; cursor: pointer; display: none; align-items: center; gap: 2px; margin: 0;
+  #pp-deco #ck-tools { display: flex; align-items: center; gap: 3px; pointer-events: none; margin-left: 2px; }
+  #pp-deco #ck-tools #ck-timer { order: 3; }
+  #pp-deco.ck-tight > :not(#pp-banner):not(#ck-tools) { display: none !important; }
+  #pp-deco #ck-tools #ck-timer, #pp-deco #ck-tools .ck-ibtn { pointer-events: auto; cursor: pointer; display: none; align-items: center; gap: 2px; margin: 0;
     width: auto; height: auto; background-image: none; animation: none; transform: none;
     padding: 2px 5px; border-radius: 999px !important; font-size: 13px; letter-spacing: -0.2px; background: #fff !important; border: 2px solid #9fd0f5 !important; color: #3a86c8 !important;
     font-variant-numeric: tabular-nums; white-space: nowrap; user-select: none; -webkit-user-select: none; line-height: 1.4; }
-  #ck-tools .ck-ibtn { display: inline-flex; padding: 3px 4px; }
-  #ck-tools .ck-ibtn svg { width: 16px; height: 16px; display: block; fill: none !important; stroke: currentColor !important; }
-  #ck-tools .ck-ibtn svg * { fill: none !important; stroke: currentColor !important; }
-  #ck-tools .ck-ibtn.open { background: #3a86c8 !important; color: #fff !important; }
-  #ck-tools #ck-timer.on { display: inline-flex; }
-  #ck-tools #ck-timer.warn { border-color: #f5c46b !important; color: #b07a12 !important; }
-  #ck-tools #ck-timer.long { border-color: #f3a3b5 !important; color: #c45570 !important; }
-  #ck-tools #ck-timer.done { background: #eef7ff !important; border-style: dashed !important; }
-  #ck-tools #ck-timer.paused { opacity: .55; }
-  #ck-tools #ck-timer, #ck-calc, #ck-calc *, #ck-memo, #ck-memo * { font-family: 'Jua', 'Gaegu', sans-serif !important; }
+  #pp-deco #ck-tools .ck-ibtn { display: inline-flex; padding: 3px 4px; }
+  #pp-deco #ck-tools .ck-ibtn svg { width: 16px; height: 16px; display: block; fill: none !important; stroke: currentColor !important; }
+  #pp-deco #ck-tools .ck-ibtn svg * { fill: none !important; stroke: currentColor !important; }
+  #pp-deco #ck-tools .ck-ibtn.open { background: #3a86c8 !important; color: #fff !important; }
+  #pp-deco #ck-tools #ck-timer.on { display: inline-flex; }
+  #pp-deco #ck-tools #ck-timer.warn { border-color: #f5c46b !important; color: #b07a12 !important; }
+  #pp-deco #ck-tools #ck-timer.long { border-color: #f3a3b5 !important; color: #c45570 !important; }
+  #pp-deco #ck-tools #ck-timer.done { background: #eef7ff !important; border-style: dashed !important; }
+  #pp-deco #ck-tools #ck-timer.paused { opacity: .55; }
+  #pp-deco #ck-tools #ck-timer, #ck-calc, #ck-calc *, #ck-memo, #ck-memo * { font-family: 'Jua', 'Gaegu', sans-serif !important; }
   #ck-calc { display: none; position: fixed; top: 52px; left: 50%; transform: translateX(-50%); z-index: 10000; width: min(280px, calc(100vw - 24px));
     background: #fff !important; border: 2px solid #9fd0f5 !important; border-radius: 20px !important; padding: 12px !important;
     box-shadow: 0 10px 30px rgba(0,0,0,.15) !important; touch-action: manipulation; }
@@ -199,7 +199,7 @@
     background-color: #fff; background-image: linear-gradient(#eef7ff 1px, transparent 1px); background-size: 100% 28px; }
   #ck-memo canvas { position: absolute; left: 0; top: 0; width: 100%; touch-action: none; cursor: crosshair; display: block; }
   #ck-memo canvas.cm-hl { pointer-events: none; opacity: .42; mix-blend-mode: multiply; }
-  @media (max-width: 600px) { #ck-tools #ck-timer { font-size: 12px; padding: 2px 4px; } #ck-tools .ck-ibtn { padding: 2px 3px; } }
+  @media (max-width: 600px) { #pp-deco #ck-tools #ck-timer { font-size: 12px; padding: 2px 4px; } #pp-deco #ck-tools .ck-ibtn { padding: 2px 3px; } }
 
   `;
 
@@ -658,32 +658,30 @@
     ckPlaceN++;
     // 페이지를 옮기거나 화면 폭이 바뀐 뒤 처음 몇 초 동안만, 맨 위에 있을 때 자리를 잡고 그다음엔 고정 (스크롤해도 안 움직임)
     if (!force && (scrollY > 5 || (ckPlaceN > 6 && tools.classList.contains('placed')))) return;
-    // 응원 문구 + 타이머·계산기·메모를 한 줄로 묶어서, 가운데에서 시작해 사이트 버튼(나가기·제출하기 등)과 안 겹치는 곳으로 옮겨요
-    // 순서: [타이머 계산기 메모][응원 문구]  — 타이머가 길어지면 왼쪽(빈 쪽)으로 늘어나요
-    const d = deco.getBoundingClientRect(), dw = d.width, tw = tools.offsetWidth, th = tools.offsetHeight; if (!tw || !dw) return;
-    const GAP = 4, SLACK = 28, W = tw + GAP + dw;
-    const y = Math.max(4, d.top + d.height / 2 - th / 2), top = Math.min(d.top, y), bot = Math.max(d.bottom, y + th);
+    // 응원 문구 + 계산기·메모·타이머는 한 줄(같은 선상)이에요. 그 줄을 가운데에서 시작해 사이트 버튼(나가기·제출하기 등)과 안 겹치는 곳으로 옮겨요.
+    // 줄의 왼쪽 끝을 고정해서 응원 문구는 안 움직이고, 타이머 글자가 길어지면 오른쪽 끝만 늘어나요(그만큼 여유를 두고 계산).
+    const d = deco.getBoundingClientRect(), W = d.width; if (!W) return;
+    const SLACK = 28, top = d.top, bot = d.bottom;
     const obs = ckObstacles();
-    const over = (x) => obs.reduce((a, r) => a + r.w * (top < r.bottom + 2 && bot > r.top - 2 ? Math.max(0, Math.min(x + W, r.right + 6) - Math.max(x - (r.w > 1 ? SLACK : 0), r.left - 6)) : 0), 0);
-    const lo = 4 + SLACK, hi = innerWidth - W - 4, mid = Math.min(hi, Math.max(lo, innerWidth / 2 - W / 2));
+    const over = (x) => obs.reduce((a, r) => a + r.w * (top < r.bottom + 2 && bot > r.top - 2 ? Math.max(0, Math.min(x + W + (r.w > 1 ? SLACK : 0), r.right + 6) - Math.max(x, r.left - 6)) : 0), 0);
+    const lo = 4, hi = innerWidth - W - 4 - SLACK, mid = Math.min(Math.max(lo, hi), Math.max(lo, innerWidth / 2 - W / 2));
     const order = [mid];
     for (let k = 6; mid - k >= lo || mid + k <= hi; k += 6) { if (mid - k >= lo) order.push(mid - k); if (mid + k <= hi) order.push(mid + k); }
     let best = order[0], bo = Infinity;
-    if (ckX !== null && ckX >= lo && ckX <= hi && over(ckX) === 0) best = ckX; // 지금 자리가 괜찮으면 그대로
+    if (ckX !== null && ckX >= lo && ckX <= Math.max(lo, hi) && over(ckX) === 0) best = ckX; // 지금 자리가 괜찮으면 그대로
     else for (const x of order) { const o = over(x); if (o === 0) { best = x; break; } if (o < bo) { bo = o; best = x; } }
     // 버튼과 겹칠 수밖에 없으면 응원 문구 양옆 장식(캐릭터 등)을 숨겨서 폭을 줄이고 다시 계산
     if (over(best) >= 20 && !deco.classList.contains('ck-tight')) { deco.classList.add('ck-tight'); ckX = null; return ckPlace(true); }
     ckX = best;
-    deco.style.left = Math.round(best + tw + GAP) + 'px'; deco.style.transform = 'none';
-    tools.style.left = 'auto'; tools.style.right = Math.round(innerWidth - best - tw) + 'px';
-    tools.style.top = Math.round(y) + 'px';
+    deco.style.transform = 'none'; deco.style.right = 'auto'; deco.style.left = Math.round(best) + 'px';
     tools.classList.add('placed');
   }
 
   function tMount() {
     if (!document.getElementById('pp-deco') || !document.body) return;
     let deco = document.getElementById('ck-tools');
-    if (!deco) { deco = document.createElement('div'); deco.id = 'ck-tools'; document.body.appendChild(deco); }
+    if (!deco) { deco = document.createElement('div'); deco.id = 'ck-tools'; }
+    if (deco.parentNode !== document.getElementById('pp-deco')) document.getElementById('pp-deco').appendChild(deco);
     if (!document.getElementById('ck-timer')) {
       const el = document.createElement('span');
       el.id = 'ck-timer';
