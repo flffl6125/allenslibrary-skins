@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         알렌의서재 딸기 우유 스킨 (내 전용)
 // @namespace    allenslibrary-berry-me
-// @version      1.4.1
+// @version      1.5.1
 // @description  딸기 우유 스킨 + 문제별 타이머 · 계산기 · 손글씨 메모 (개인용)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
@@ -147,6 +147,7 @@
   #pp-edit #pp-e-save { background: #e0404f !important; border-color: #e0404f !important; color: #fff !important; }
   
   /* ---------- 문제별 타이머 · 계산기 · 메모 ---------- */
+  html, html * { -webkit-tap-highlight-color: transparent !important; }
   #ck-tools { position: fixed; top: 8px; left: 50%; z-index: 9999; display: flex; align-items: center; gap: 3px; pointer-events: none; white-space: nowrap; visibility: hidden; }
   #ck-tools.placed { visibility: visible; }
   #ck-tools #ck-timer, #ck-tools .ck-ibtn { pointer-events: auto; cursor: pointer; display: none; align-items: center; gap: 2px; margin: 0;
@@ -427,20 +428,71 @@
     for (const c of [cv, hl]) { c.width = w; c.height = h; c.getContext('2d').setTransform(d, 0, 0, d, 0, 0); }
     const ctx = cv.getContext('2d'); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(tmp, 0, 0); ctx.restore();
   }
+  // 메모는 기기 안의 큰 저장소(IndexedDB)에 문제마다 저장해요. 최근 10000문제까지.
+  const M_MAX = 10000;
+  let mDbP = null;
+  function mDb() {
+    if (mDbP) return mDbP;
+    mDbP = new Promise((res, rej) => {
+      try {
+        const rq = indexedDB.open('ck-memo', 1);
+        rq.onupgradeneeded = () => { const st = rq.result.createObjectStore('memos', { keyPath: 'k' }); st.createIndex('t', 't'); };
+        rq.onsuccess = () => res(rq.result);
+        rq.onerror = () => rej(rq.error);
+      } catch (e) { rej(e); }
+    }).then(async (db) => {
+      try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+      // 예전(localStorage)에 저장된 메모를 옮기고 지워요
+      let idx = []; try { idx = JSON.parse(localStorage.getItem(M_IDX) || '[]') || []; } catch (e) {}
+      let t = Date.now() - idx.length;
+      for (const k of idx) {
+        try {
+          const url = localStorage.getItem(M_PRE + k);
+          if (url) { const bin = atob(url.slice(url.indexOf(',') + 1)), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); await mPut(db, { k, t: t++, x: 0, y: 0, blob: new Blob([u8], { type: 'image/png' }) }); }
+          localStorage.removeItem(M_PRE + k);
+        } catch (e) {}
+      }
+      try { localStorage.removeItem(M_IDX); } catch (e) {}
+      return db;
+    });
+    return mDbP;
+  }
+  const mReq = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const mPut = (db, v) => mReq(db.transaction('memos', 'readwrite').objectStore('memos').put(v));
+  async function mTrim(db) {
+    const st = db.transaction('memos', 'readwrite').objectStore('memos');
+    const n = await mReq(st.count()); if (n <= M_MAX) return;
+    let left = n - M_MAX;
+    await new Promise((res) => {
+      const cur = st.index('t').openCursor();
+      cur.onsuccess = () => { const c = cur.result; if (!c || left <= 0) return res(); c.delete(); left--; c.continue(); };
+      cur.onerror = () => res();
+    });
+  }
+  // 글씨가 있는 부분만 잘라서 저장 (용량 절약)
+  function mCrop(cv) {
+    const ctx = cv.getContext('2d'), w = cv.width, h = cv.height;
+    const px = new Uint32Array(ctx.getImageData(0, 0, w, h).data.buffer);
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let y = 0; y < h; y++) {
+      const row = y * w; let any = false;
+      for (let x = 0; x < w; x++) if (px[row + x]) { any = true; if (x < x0) x0 = x; break; }
+      if (!any) continue;
+      for (let x = w - 1; x >= 0; x--) if (px[row + x]) { if (x > x1) x1 = x; break; }
+      if (y < y0) y0 = y; y1 = y;
+    }
+    if (x1 < 0) return null;
+    const c = document.createElement('canvas'); c.width = x1 - x0 + 1; c.height = y1 - y0 + 1;
+    c.getContext('2d').drawImage(cv, x0, y0, c.width, c.height, 0, 0, c.width, c.height);
+    return { c, x: x0, y: y0 };
+  }
   function mSave() {
     const cv = mCv(); if (!cv || !mKey) return;
-    let idx = []; try { idx = JSON.parse(localStorage.getItem(M_IDX) || '[]') || []; } catch (e) {}
-    idx = idx.filter(k => k !== mKey);
-    try {
-      if (!mInk) { localStorage.removeItem(M_PRE + mKey); localStorage.setItem(M_IDX, JSON.stringify(idx)); return; }
-      const url = cv.toDataURL('image/png'); idx.push(mKey);
-      while (idx.length > 40) localStorage.removeItem(M_PRE + idx.shift());
-      for (let i = 0; i < 30; i++) {
-        try { localStorage.setItem(M_PRE + mKey, url); break; }
-        catch (e) { if (idx.length <= 1) throw e; localStorage.removeItem(M_PRE + idx.shift()); }
-      }
-      localStorage.setItem(M_IDX, JSON.stringify(idx));
-    } catch (e) {}
+    const key = mKey, cr = mInk ? mCrop(cv) : null;
+    mDb().then((db) => {
+      if (!cr) return mReq(db.transaction('memos', 'readwrite').objectStore('memos').delete(key));
+      return new Promise((res) => cr.c.toBlob(res, 'image/png')).then((blob) => blob && mPut(db, { k: key, t: Date.now(), x: cr.x, y: cr.y, blob })).then(() => mTrim(db));
+    }).catch(() => {});
   }
   const mSaveSoon = () => { clearTimeout(mSaveT); mSaveT = setTimeout(mSave, 600); };
   function mClear(c) { const x = c.getContext('2d'); x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.width, c.height); x.restore(); }
@@ -448,11 +500,15 @@
     const cv = mCv(); if (!cv) return;
     mFit(); mKey = key; mUndo = []; mInk = false;
     mClear(cv); mClear(mHl());
-    let url = null; try { url = localStorage.getItem(M_PRE + key); } catch (e) {}
-    if (!url) return;
-    const img = new Image();
-    img.onload = () => { if (mKey !== key) return; const ctx = cv.getContext('2d'); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(img, 0, 0); ctx.restore(); mInk = true; };
-    img.src = url;
+    mDb().then((db) => mReq(db.transaction('memos').objectStore('memos').get(key))).then((v) => {
+      if (!v || !v.blob || mKey !== key) return;
+      const url = URL.createObjectURL(v.blob), img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url); if (mKey !== key) return;
+        const ctx = cv.getContext('2d'); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(img, v.x || 0, v.y || 0); ctx.restore(); mInk = true;
+      };
+      img.src = url;
+    }).catch(() => {});
   }
   const mMaxH = () => Math.max(160, innerHeight - 60);
   function mSetH(h, keep) {
@@ -483,7 +539,7 @@
       '<div class="cm-wrap"><canvas class="cm-main"></canvas><canvas class="cm-hl"></canvas></div>';
     document.body.appendChild(box);
     const cv = box.querySelector('.cm-main'), ctx = cv.getContext('2d'), hl = box.querySelector('.cm-hl'), hctx = hl.getContext('2d');
-    const snap = () => { mUndo.push(ctx.getImageData(0, 0, cv.width, cv.height)); if (mUndo.length > 15) mUndo.shift(); };
+    const snap = () => { mUndo.push(ctx.getImageData(0, 0, cv.width, cv.height)); if (mUndo.length > 10) mUndo.shift(); };
     box.querySelector('.cm-bar').addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.c || b.dataset.a === 'erase') {
@@ -545,6 +601,31 @@
     cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
     box.addEventListener('touchmove', (e) => { if (e.target === cv || e.target === grip) e.preventDefault(); }, { passive: false });
     addEventListener('resize', () => { if (box.classList.contains('open')) { mFit(); const h = box.getBoundingClientRect().height; if (h > mMaxH()) mSetH(mMaxH()); } });
+  }
+
+
+  // ---------- 터치 기기(아이패드 등): 한 번 누른 선지·버튼에 남는 자국(호버 색) 없애기 ----------
+  // 손가락·펜슬로 누르면 그 버튼이 계속 '마우스 올림' 상태로 남아서 색이 남아요. 터치 기기에선 그 스타일을 꺼요.
+  if (window.matchMedia && matchMedia('(hover: none)').matches) {
+    const hvSeen = new WeakMap();
+    const hvFix = (rules) => {
+      for (const r of rules) {
+        try {
+          if (r.selectorText) { if (r.selectorText.includes(':hover') && !r.selectorText.includes('.ck-nh')) r.selectorText = r.selectorText.replace(/:hover/g, ':hover.ck-nh'); }
+          else if (r.cssRules) hvFix(r.cssRules);
+        } catch (e) {}
+      }
+    };
+    const hvRun = () => {
+      for (const sh of document.styleSheets) {
+        try { const n = sh.cssRules.length; if (hvSeen.get(sh) === n) continue; hvSeen.set(sh, n); hvFix(sh.cssRules); } catch (e) {}
+      }
+    };
+    hvRun(); setInterval(hvRun, 1500);
+    document.addEventListener('click', (e) => {
+      const b = e.target && e.target.closest && e.target.closest('button, a, [role=button]');
+      if (b && !b.closest('#ck-calc, #ck-memo, #pp-edit')) setTimeout(() => { try { b.blur(); } catch (er) {} }, 0);
+    }, true);
   }
 
   // ---------- 버튼 자리: 사이트 버튼(나가기·제출하기 등)과 안 겹치는 곳을 찾아요 ----------
