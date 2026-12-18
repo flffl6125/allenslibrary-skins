@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         알렌의서재 먼작귀 간호사 스킨 (내 전용)
 // @namespace    allenslibrary-chiikawa-me
-// @version      1.9.0
+// @version      1.9.1
 // @description  스킨 + 문제별 타이머 · 계산기 · 문제 위 필기 · 스와이프 (개인용)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
@@ -659,9 +659,9 @@
     if (pid || !isProbPage()) return pid;
     let m;
     // 1) 주소에 번호가 들어 있는 화면
-    if ((m = /\/study\/chapter\/\d+\/problem\/(\d+)/.exec(p)) || (m = /\/study\/today\/\d+\/(?:problem|review)\/(\d+)/.exec(p)) || (m = /\/mynote\/problems\/(\d+)$/.exec(p))) return (pid = +m[1]);
+    if ((m = /\/study\/chapter\/\d+\/problem\/(\d+)/.exec(p)) || (m = /\/study\/today\/\d+\/(?:problem|review)\/(\d+)/.exec(p)) || (m = /\/mynote\/problems\/(\d+)(?!\d)/.exec(p))) return (pid = +m[1]);
     // 2) 시험 문제·결과 다시 보기: 사이트 자료에서 'N번 문제 = 고유 번호' 한 번 물어보기
-    if ((m = /\/exam\/(\d+)\/(?:problem|review)\/(\d+)$/.exec(p))) {
+    if ((m = /\/exam\/(\d+)\/(?:problem|review)\/(\d+)(?!\d)/.exec(p))) {
       if (pidAsk !== p && typeof fetch === 'function') {
         pidAsk = p; const path = p;
         fetch('https://api.allenslibrary.com/exams/' + m[1] + '/problems/' + m[2], { credentials: 'include' })
@@ -680,7 +680,7 @@
   }
   const mKeyNow = () => { const id = pidNow(); return id ? 'p:' + id : ''; };
   // 예전(시험번호:문제번호)으로 저장된 필기 → 고유 번호로 옮기기
-  const mLegacyKey = () => { const m = /\/exam\/(\d+)\/problem\/(\d+)$/.exec(location.pathname); return m ? 'ov:' + m[1] + ':' + m[2] : ''; };
+  const mLegacyKey = () => { const m = /\/exam\/(\d+)\/problem\/(\d+)(?!\d)/.exec(location.pathname); return m ? 'ov:' + m[1] + ':' + m[2] : ''; };
 
   // 저장소 (기기 안의 IndexedDB)
   let mDbP = null;
@@ -894,7 +894,7 @@
     const want = d > 0 ? '다음 문제' : '이전 문제';
     const lk = [...document.querySelectorAll('a[aria-label], button[aria-label], a[title], button[title]')].find(x => (x.getAttribute('aria-label') || x.getAttribute('title')) === want && !x.closest('#pp-deco') && !x.disabled);
     if (lk) { lk.click(); return true; }
-    const m = /\/exam\/(\d+)\/(?:problem|review)\/(\d+)$/.exec(location.pathname); if (!m) return false;
+    const m = /\/exam\/(\d+)\/(?:problem|review)\/(\d+)(?!\d)/.exec(location.pathname); if (!m) return false;
     const kind = location.pathname.includes('/review/') ? 'review' : 'problem';
     const n = +m[2] + d, tot = swTotal();
     if (n < 1 || (tot && n > tot)) return false;
