@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         알렌의서재 가독성 먼작귀 스킨 (내 전용)
 // @namespace    allenslibrary-rchi-me
-// @version      1.9.10
+// @version      1.9.11
 // @description  스킨 + 문제별 타이머 · 계산기 · 문제 위 필기 · 스와이프 (개인용)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
@@ -260,6 +260,7 @@
     width: max-content !important; max-width: calc(100vw - 16px) !important; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px 10px;
     background: #fff !important; border: 2px solid #c9d6e2 !important; border-radius: 20px !important; padding: 8px 10px !important;
     box-shadow: 0 8px 24px rgba(0,0,0,.18) !important; box-sizing: border-box; }
+  html body #ck-memo { padding: 8px 10px !important; }
   #ck-memo.open { display: flex !important; flex-direction: row !important; height: auto !important; min-height: 0 !important; }
   #ck-memo button { min-height: 36px; padding: 0 10px; border-radius: 14px !important; border: 2px solid #c9d6e2 !important;
     background: #fff !important; color: #444 !important; font-size: 14px; cursor: pointer; }
