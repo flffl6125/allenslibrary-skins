@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         알렌의서재 기본 다크 스킨 (내 전용)
 // @namespace    allenslibrary-basicdark-me
-// @version      1.12.1
+// @version      1.12.2
 // @description  스킨 + 문제별 타이머 · 계산기 · 문제 위 필기 · 스와이프 (개인용)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
@@ -16,6 +16,12 @@
   // 사이트 자체 다크 모드 켜기 (저장된 사이트 설정은 바꾸지 않아요)
   const ppDark = () => { const h = document.documentElement; if (h.getAttribute('data-theme') !== 'dark') h.setAttribute('data-theme', 'dark'); };
   ppDark(); new MutationObserver(ppDark).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  // 다크모드용 필기 색 변환
+  const ppInk = () => { if (document.getElementById('ck-darkink-svg') || !document.body) return;
+    const sv = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); sv.id = 'ck-darkink-svg'; sv.setAttribute('width', '0'); sv.setAttribute('height', '0'); sv.style.position = 'absolute';
+    sv.innerHTML = '<filter id="ck-darkink" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0.2581 -0.3377 -0.5314 0.0000 1.0226 -0.6554 0.6151 -0.5985 0.0000 1.0263 -0.6375 -0.1060 0.0956 0.0000 1.0276 0 0 0 1.5 0"/></filter>';
+    document.body.appendChild(sv); };
+  setInterval(ppInk, 1000); addEventListener('DOMContentLoaded', ppInk); ppInk();
   // ▼ 응원 문구 설정 (스킨 페이지의 '응원 문구 바꾸기'에서 바꿀 수 있어요)
   const BANNER_TEXT = "화이팅";
   const SHOW_DDAY = true;
@@ -137,8 +143,9 @@
   /* 다크모드: 알렌의서재에 원래 있는 다크 모드를 켜요(사이트 설정은 그대로). 내가 더한 것만 어둡게 맞춰요 */
   html.skin-basicdark #pp-banner, html.skin-basicdark #ck-tools, html.skin-basicdark #ck-calc, html.skin-basicdark #ck-memo,
   html.skin-basicdark #ck-swipe { filter: invert(1) hue-rotate(180deg) contrast(.92); }
-  /* 필기 글씨: 검정 펜은 흰색으로, 빨강·파랑·형광펜은 그 색 그대로 보여요 */
-  html.skin-basicdark #ck-ov, html.skin-basicdark #ck-ovhl { filter: invert(1) hue-rotate(180deg); }
+  /* 필기 글씨: 검정 펜 → 흰색, 빨강·파랑 → 밝게, 형광펜 → 밝은 노랑 (저장된 필기는 그대로, 보이는 색만 바꿔요) */
+  html.skin-basicdark #ck-ov, html.skin-basicdark #ck-ovhl { filter: url(#ck-darkink); }
+  html.skin-basicdark #ck-memo .cm-dot i { filter: url(#ck-darkink) contrast(1.087) hue-rotate(180deg) invert(1); }
   #pp-banner { background: #fff !important; border: 1.5px solid #d5dbe5 !important; color: #1d66e9 !important; box-shadow: 0 2px 8px rgba(0,0,0,.06); font-weight: 600; }
   /* ---------- 응원 문구 편집 ---------- */
   #pp-banner { pointer-events: auto; cursor: pointer; }
