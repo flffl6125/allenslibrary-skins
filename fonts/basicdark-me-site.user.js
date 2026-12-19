@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         알렌의서재 기본 다크 스킨 (내 전용)
 // @namespace    allenslibrary-basicdark-me
-// @version      1.12.2
+// @version      1.12.3
 // @description  스킨 + 문제별 타이머 · 계산기 · 문제 위 필기 · 스와이프 (개인용)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
@@ -19,7 +19,7 @@
   // 다크모드용 필기 색 변환
   const ppInk = () => { if (document.getElementById('ck-darkink-svg') || !document.body) return;
     const sv = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); sv.id = 'ck-darkink-svg'; sv.setAttribute('width', '0'); sv.setAttribute('height', '0'); sv.style.position = 'absolute';
-    sv.innerHTML = '<filter id="ck-darkink" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0.2581 -0.3377 -0.5314 0.0000 1.0226 -0.6554 0.6151 -0.5985 0.0000 1.0263 -0.6375 -0.1060 0.0956 0.0000 1.0276 0 0 0 1.5 0"/></filter>';
+    sv.innerHTML = '<filter id="ck-darkink" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0.2581 -0.3377 -0.5314 0.0000 1.0226 -0.6554 0.6151 -0.5985 0.0000 1.0263 -0.6375 -0.1060 0.0956 0.0000 1.0276 0 0 0 1 0"/></filter>';
     document.body.appendChild(sv); };
   setInterval(ppInk, 1000); addEventListener('DOMContentLoaded', ppInk); ppInk();
   // ▼ 응원 문구 설정 (스킨 페이지의 '응원 문구 바꾸기'에서 바꿀 수 있어요)
