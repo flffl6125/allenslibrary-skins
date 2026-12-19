@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         알렌의서재 딸기 우유 스킨 (내 전용)
 // @namespace    allenslibrary-berry-me
-// @version      1.11.0
+// @version      1.11.1
 // @description  스킨 + 문제별 타이머 · 계산기 · 문제 위 필기 · 스와이프 (개인용)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
@@ -105,6 +105,7 @@
       ridi: ["@font-face { font-family: 'RIDIBatang'; src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_twelve@1.0/RIDIBatang.woff') format('woff'); font-display: swap; }", "'RIDIBatang', 'Gowun Batang', 'AppleMyungjo', serif", 0.5],
       cute: [G('Gaegu:wght@400;700&family=Jua'), "'J' + 'ua', 'Gaegu', sans-serif", 0],
       pretendard: ["@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css');", "'Pretendard Variable', Pretendard, -apple-system, sans-serif", 0],
+      noto: [G('Noto+Sans+KR:wght@400;500;700'), "'Noto Sans KR', sans-serif", 0],
       nanum: [G('Nanum+Gothic:wght@400;700;800'), "'Nanum Gothic', sans-serif", 0],
       gowun: [G('Gowun+Dodum'), "'Gowun Dodum', sans-serif", 0],
       plex: [G('IBM+Plex+Sans+KR:wght@400;500;700'), "'IBM Plex Sans KR', sans-serif", 0],
@@ -1022,21 +1023,26 @@
   // ---------- 문제 번호 칸(‹ 1 / 27 ›) 흰 배경 → 투명 ----------
   (function pagerFix() {
     const st = document.createElement('style'); st.id = 'pp-pager-fix';
-    st.textContent = '.pp-pager, .pp-pager *:not(svg):not(path):not(circle):not(line):not(polyline) { background-color: transparent !important; background-image: none !important; box-shadow: none !important; } .pp-pager input { border-color: transparent !important; }';
+    st.textContent = '.pp-pager, .pp-pager *:not(svg):not(path):not(circle):not(line):not(polyline):not(button):not(.pp-solid) { background-color: transparent !important; background-image: none !important; box-shadow: none !important; } .pp-pager input { border-color: transparent !important; }';
     (document.head || document.documentElement).appendChild(st);
-    const isNum = (t) => /^\s*(\/|\d+\s*\/\s*\d+)\s*$/.test(t || '');
+    const NUM = /^\s*\d+\s*\/\s*\d+\s*$/, SLASH = /^\s*\/\s*$/, isN = (e) => !!e && (/^\s*\d+\s*$/.test(e.textContent || '') || (e.tagName === 'INPUT' && /^\d+$/.test(e.value || '')));
+    // 문제 이동 칸만: 앞뒤 문제 링크·버튼이나 번호 입력칸이 함께 있어야 해요 (정답률·풀이 시간 같은 '/'는 제외)
+    const NAV = '[aria-label*="문제"], a[href*="/problem/"], a[href*="/review/"], input[inputmode="numeric"]';
     function mark() {
-      if (document.querySelector('.pp-pager')) return; // 이미 찾았으면 페이지 전체를 다시 훑지 않아요
+      const old = document.querySelector('.pp-pager');
+      if (old && old.isConnected && old.getBoundingClientRect().width) return; // 이미 찾았으면 다시 훑지 않아요
       for (const el of document.querySelectorAll('p, span, div')) {
-        if (el.children.length || !isNum(el.textContent) || el.closest('#pp-deco, #ck-calc, #ck-memo, .pp-pager')) continue;
-        // 숫자 칸에서 위로 올라가며, 앞뒤 화살표(링크·버튼)를 함께 감싼 가장 바깥 작은 묶음을 찾아요
+        if (el.children.length || el.closest('#pp-deco, #ck-calc, #ck-memo, .pp-pager')) continue;
+        const t = el.textContent || '';
+        if (!(NUM.test(t) || (SLASH.test(t) && isN(el.previousElementSibling) && isN(el.nextElementSibling)))) continue;
+        if (!el.getBoundingClientRect().width) continue; // 숨은 칸은 건너뛰어요
         let box = null, cur = el.parentElement;
         for (let i = 0; i < 5 && cur && cur !== document.body; i++, cur = cur.parentElement) {
           const w = cur.getBoundingClientRect().width;
           if (w > 420) break;
-          if (cur.querySelectorAll('a, button, [aria-label]').length >= 2) box = cur;
+          if (cur.querySelectorAll('a, button, [aria-label]').length >= 2 && cur.querySelector(NAV)) box = cur;
         }
-        if (box) box.classList.add('pp-pager');
+        if (box) { box.classList.add('pp-pager'); return; }
       }
     }
     setInterval(mark, 1000); addEventListener('DOMContentLoaded', mark);
