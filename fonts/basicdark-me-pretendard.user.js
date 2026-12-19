@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         알렌의서재 기본 다크 스킨 (내 전용)
 // @namespace    allenslibrary-basicdark-me
-// @version      1.12.0
+// @version      1.12.1
 // @description  스킨 + 문제별 타이머 · 계산기 · 문제 위 필기 · 스와이프 (개인용)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
@@ -13,6 +13,9 @@
 
 (function () {
   const skin = 'basicdark';
+  // 사이트 자체 다크 모드 켜기 (저장된 사이트 설정은 바꾸지 않아요)
+  const ppDark = () => { const h = document.documentElement; if (h.getAttribute('data-theme') !== 'dark') h.setAttribute('data-theme', 'dark'); };
+  ppDark(); new MutationObserver(ppDark).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   // ▼ 응원 문구 설정 (스킨 페이지의 '응원 문구 바꾸기'에서 바꿀 수 있어요)
   const BANNER_TEXT = "화이팅";
   const SHOW_DDAY = true;
@@ -131,12 +134,11 @@
   @keyframes ppfloat { 0%,100%{transform:translateY(0) rotate(-8deg)} 50%{transform:translateY(-3px) rotate(8deg)} }
 
   /* 기본 테마: 사이트는 그대로, 응원 문구만 */
-  /* 다크모드: 화면 전체를 뒤집어 어둡게(색감은 유지), 사진·영상은 다시 원래 색으로 */
-  html.skin-basicdark { background: #fff !important; filter: invert(1) hue-rotate(180deg) contrast(.9); }
-  html.skin-basicdark img, html.skin-basicdark video, html.skin-basicdark iframe, html.skin-basicdark embed, html.skin-basicdark object,
-  html.skin-basicdark canvas:not(#ck-ov):not(#ck-ovhl),
-  html.skin-basicdark [style*="background-image"]:not(:has(img)) { filter: contrast(1.112) hue-rotate(180deg) invert(1) !important; }
-  html.skin-basicdark picture img, html.skin-basicdark [style*="background-image"] img { filter: none !important; }
+  /* 다크모드: 알렌의서재에 원래 있는 다크 모드를 켜요(사이트 설정은 그대로). 내가 더한 것만 어둡게 맞춰요 */
+  html.skin-basicdark #pp-banner, html.skin-basicdark #ck-tools, html.skin-basicdark #ck-calc, html.skin-basicdark #ck-memo,
+  html.skin-basicdark #ck-swipe { filter: invert(1) hue-rotate(180deg) contrast(.92); }
+  /* 필기 글씨: 검정 펜은 흰색으로, 빨강·파랑·형광펜은 그 색 그대로 보여요 */
+  html.skin-basicdark #ck-ov, html.skin-basicdark #ck-ovhl { filter: invert(1) hue-rotate(180deg); }
   #pp-banner { background: #fff !important; border: 1.5px solid #d5dbe5 !important; color: #1d66e9 !important; box-shadow: 0 2px 8px rgba(0,0,0,.06); font-weight: 600; }
   /* ---------- 응원 문구 편집 ---------- */
   #pp-banner { pointer-events: auto; cursor: pointer; }
