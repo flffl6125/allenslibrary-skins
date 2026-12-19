@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         알렌의서재 만년필 다이어리 스킨 (내 전용)
 // @namespace    allenslibrary-ink-me
-// @version      1.11.1
+// @version      1.11.2
 // @description  스킨 + 문제별 타이머 · 계산기 · 문제 위 필기 · 스와이프 (개인용)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
@@ -328,7 +328,7 @@
   // ---------- 문제별 타이머 (이 기기에 문제마다 따로 저장) ----------
   const T_KEY = 'ck-timer-v1';
   let tState = {}; try { tState = JSON.parse(localStorage.getItem(T_KEY) || '{}') || {}; } catch (e) {}
-  let tPaused = false, tTick = 0, tAcc = 0, tLastSave = 0, tCur = '', tSince = 0, tSeen = 0, tSeenS = 0;
+  let tPaused = false, tS0 = 0, tTick = 0, tAcc = 0, tLastSave = 0, tCur = '', tSince = 0, tSeen = 0, tSeenS = 0;
   const tSave = () => { try {
     const keys = Object.keys(tState);
     if (keys.length > 3000) keys.sort((a, b) => (tState[a].t || 0) - (tState[b].t || 0)).slice(0, keys.length - 3000).forEach(k => delete tState[k]);
@@ -345,8 +345,13 @@
   // 사이트는 보기를 고르는 순간 '정답/오답입니다' 글씨를 숨겨서 미리 넣어 둬요.
   // 그래서 '정답 확인'을 누른 순간(=해설이 열려 '해설 닫기' 버튼이 생긴 상태)을 풀이 끝으로 봐요.
   const btnText = (b) => (b.textContent || '').replace(/\s+/g, ' ').trim();
+  // 이미 푼 문제: '정답입니다/오답입니다'가 화면에 실제로 보이면 (고르기만 하면 숨은 채로 들어가 있어요) 또는 '해설 닫기' 버튼
   function tAnswered() {
     for (const b of document.querySelectorAll('button')) if (btnText(b) === '해설 닫기') return true;
+    for (const e of document.querySelectorAll('p, span, div, h2, h3, h4')) {
+      if (e.children.length || !/^(정답|오답)입니다\.?$/.test((e.textContent || '').trim())) continue;
+      const r = e.getBoundingClientRect(); if (r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden') return true;
+    }
     return false;
   }
   document.addEventListener('click', (e) => {
@@ -1006,10 +1011,11 @@
     const pr = tProblem();
     if (pr) {
       const rec = tState[pr.key] || (tState[pr.key] = { s: 0 });
-      if (pr.key !== tCur) { tCur = pr.key; tSince = Date.now(); tSeen = 0; tTick = 0; tAcc = 0; }
+      if (pr.key !== tCur) { tCur = pr.key; tSince = Date.now(); tSeen = 0; tTick = 0; tAcc = 0; tS0 = rec.s; }
       // 문제를 옮긴 직후엔 이전 문제 화면이 잠깐 남아 있을 수 있어서, 2초 지난 뒤 두 번 연속 보일 때만 '풀이 끝'으로 봐요
       if (tAnswered()) { if (!tSeen) tSeenS = rec.s; tSeen++; } else tSeen = 0;
-      if (!rec.done && tSeen >= 2 && Date.now() - tSince > 2000) { rec.done = true; rec.s = tSeenS; tSave(); }
+      // 들어오자마자 이미 푼 화면이면(전에 풀었던 문제) 이번에 연 시간은 빼요 → 기록 없으면 '–✓'
+      if (!rec.done && tSeen >= 2 && Date.now() - tSince > 2000) { rec.done = true; rec.s = tSeenS - tS0 <= 4 ? tS0 : tSeenS; tSave(); }
       if (!rec.done && !tPaused && document.visibilityState === 'visible') {
         // 실제 흐른 시간으로 재요 (사파리가 타이머를 늦게 돌려도 안 밀리게, 한 번에 최대 3초까지만)
         const now = Date.now(); tAcc += tTick ? Math.min(now - tTick, 3000) : 1000; tTick = now;
