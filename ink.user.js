@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         알렌의서재 만년필 다이어리 스킨 🖋
 // @namespace    allenslibrary-ink
-// @version      3.3.6
+// @version      3.4.0
 // @description  알렌의서재를 만년필 다이어리 스킨으로 (보기만 바뀌고, 풀이 기록은 그대로 사이트에 저장됨)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
@@ -96,6 +96,31 @@
     if (bn) { const t = bannerText(); if (bn.textContent !== t) bn.textContent = t; }
   }
 
+  // <<pp-font : 설치할 때 고른 글꼴 ('skin' = 스킨 원래 글꼴)
+  const PP_FONT = 'skin';
+  function ppFont(css) {
+    const G = (q) => "@import url('https://fonts.googleapis.com/css2?family=" + q + "&display=swap');";
+    const F = {
+      site: null, // 알렌의서재 원래 글꼴 (스킨의 글꼴 설정을 지워요)
+      ridi: ["@font-face { font-family: 'RIDIBatang'; src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_twelve@1.0/RIDIBatang.woff') format('woff'); font-display: swap; }", "'RIDIBatang', 'Gowun Batang', 'AppleMyungjo', serif", 0.5],
+      cute: [G('Gaegu:wght@400;700&family=Jua'), "'J' + 'ua', 'Gaegu', sans-serif", 0],
+      pretendard: ["@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css');", "'Pretendard Variable', Pretendard, -apple-system, sans-serif", 0],
+      nanum: [G('Nanum+Gothic:wght@400;700;800'), "'Nanum Gothic', sans-serif", 0],
+      gowun: [G('Gowun+Dodum'), "'Gowun Dodum', sans-serif", 0],
+      plex: [G('IBM+Plex+Sans+KR:wght@400;500;700'), "'IBM Plex Sans KR', sans-serif", 0],
+      myeongjo: [G('Nanum+Myeongjo:wght@400;700;800'), "'Nanum Myeongjo', 'AppleMyungjo', serif", 0.2]
+    };
+    if (!(PP_FONT in F)) return css;
+    let c = css.replace(/@import url\([^)]*\);?/g, '').replace(/@font-face\s*\{[^}]*\}/g, '').replace(/-webkit-text-stroke:[^;}]*;?/g, '');
+    const f = F[PP_FONT];
+    if (!f) return c.replace(/font-family:[^;}]*;?/g, '');
+    const fam = f[1].replace("'J' + 'ua'", "'Ju" + "a'");
+    c = c.replace(/font-family:[^;}]*/g, 'font-family: ' + fam + ' !important');
+    let add = '\n  html body * { font-family: ' + fam + ' !important; }';
+    if (f[2]) add += '\n  html body * { -webkit-text-stroke: ' + f[2] + 'px currentColor; } html body strong, html body b { -webkit-text-stroke: ' + (f[2] + 0.3) + 'px currentColor; }';
+    return f[0] + '\n' + c + add;
+  }
+  // pp-font>>
   const CSS = `
   @import url('https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap');
 
@@ -207,7 +232,7 @@
     if (!document.getElementById('pp-skin-ink')) {
       const s = document.createElement('style');
       s.id = 'pp-skin-ink';
-      s.textContent = CSS;
+      s.textContent = ppFont(CSS);
       (document.head || h).appendChild(s);
     }
     if (!document.body) return;
