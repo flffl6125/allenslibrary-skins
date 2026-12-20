@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         알렌의서재 구름 친구 스킨 ☁️
 // @namespace    allenslibrary-cloud
-// @version      3.4.1
+// @version      3.4.2
 // @description  알렌의서재를 구름 친구 스킨 ☁️으로 (보기만 바뀌고, 풀이 기록은 그대로 사이트에 저장됨)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
@@ -189,6 +189,8 @@
     // 색이 칠해진 글씨 버튼(제출하기, 저장, 게시글 작성하기 등)
     for (const b of document.querySelectorAll('button, a')) {
       if (b.classList.contains('pp-solid') || b.classList.contains('pp-wbtn') || !b.textContent.trim() || b.closest('.pp-pop') || b.closest('#pp-edit')) continue;
+      // 마우스를 올린 순간·누른 순간의 색으로 판단하지 않아요 / 선지는 칠한 버튼으로 보지 않아요
+      if (b.matches(':hover, :focus, :active') || (b.tagName === 'BUTTON' && b.querySelectorAll('p').length >= 2 && b.offsetWidth > 320)) continue;
       const bg = getComputedStyle(b).backgroundColor;
       if (isWhite(bg)) b.classList.add('pp-wbtn');
       else if (!isClear(bg)) b.classList.add('pp-solid');
@@ -196,6 +198,7 @@
     // 보기(선지) 버튼 표시
     for (const b of document.querySelectorAll('button:disabled, button')) {
       if (!b.classList.contains('pp-choice') && b.querySelectorAll('p').length >= 2 && b.offsetWidth > 320) b.classList.add('pp-choice');
+      if (b.classList.contains('pp-choice')) b.classList.remove('pp-solid', 'pp-wbtn');
     }
     // 형광펜·지우개 팝업: body 바로 아래 떠 있는 상자
     for (const p of document.body.children) {
