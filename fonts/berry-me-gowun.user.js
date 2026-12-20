@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         알렌의서재 딸기 우유 스킨 (내 전용)
 // @namespace    allenslibrary-berry-me
-// @version      1.13.2
+// @version      1.14.0
 // @description  스킨 + 문제별 타이머 · 계산기 · 문제 위 필기 · 스와이프 (개인용)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
@@ -851,11 +851,16 @@
   }, { capture: true, passive: true });
 
   // ---------- 키보드 단축키 ----------
-  // Enter: 정답 확인 (선지를 고른 뒤에만). 문제 이동은 사이트의 ← → 화살표 키를 그대로 써요
-  // 글 입력칸·계산기·응원 문구 편집 중에는 동작하지 않아요
+  // z: 이전 문제 / x: 다음 문제 (사이트의 ← → 화살표를 대신 눌러요) / 스페이스바: 정답 확인 (선지를 고른 뒤에만)
+  // 한글 입력 상태(ㅋ, ㅌ)여도 돼요. 글 입력칸·계산기·응원 문구 편집 중에는 동작하지 않아요
   const kbText = (b) => (b.innerText || b.textContent || '').replace(/\s+/g, ' ').trim();
   const kbVis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
   const kbBtn = (label) => [...document.querySelectorAll('button')].find(b => kbText(b) === label && kbVis(b) && !b.closest('#pp-deco, #ck-calc, #ck-memo'));
+  const kbArrow = (right) => {
+    const k = right ? 'ArrowRight' : 'ArrowLeft', kc = right ? 39 : 37;
+    (document.activeElement && document.activeElement !== document.documentElement ? document.activeElement : document.body)
+      .dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k, keyCode: kc, which: kc, bubbles: true, cancelable: true }));
+  };
   window.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || !isProbPage()) return;
     const t = e.target;
@@ -863,17 +868,15 @@
     const ed = document.getElementById('pp-edit');
     if (document.querySelector('#ck-calc.open') || (ed && ed.offsetWidth)) return;
     let done = false;
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.code === 'KeyX' && !e.shiftKey) { kbArrow(true); done = true; }
+    else if (e.code === 'KeyZ' && !e.shiftKey) { kbArrow(false); done = true; }
+    else if (e.code === 'Space' && !e.shiftKey) {
       const chk = kbBtn('정답 확인');
-      if (chk) {
-        // 선지를 골라야만 눌러요: 고르면 사이트가 '정답입니다/오답입니다'를 숨긴 채로 미리 넣어 둬요
-        const picked = [...document.querySelectorAll('p, span, div')].some(e => !e.children.length && /^(정답|오답)입니다\.?$/.test((e.textContent || '').trim()));
-        if (!picked) swToast('선지를 먼저 골라 주세요');
-        else if (!chk.disabled && chk.getAttribute('aria-disabled') !== 'true') { chk.click(); swToast('정답 확인'); }
-        done = true;
-      }
+      // 선지를 골라야만 눌러요: 고르면 사이트가 '정답입니다/오답입니다'를 숨긴 채로 미리 넣어 둬요. 아니면 원래처럼 화면이 내려가요
+      const picked = chk && [...document.querySelectorAll('p, span, div')].some(el => !el.children.length && /^(정답|오답)입니다\.?$/.test((el.textContent || '').trim()));
+      if (picked && !chk.disabled && chk.getAttribute('aria-disabled') !== 'true') { chk.click(); swToast('정답 확인'); done = true; }
     }
-    if (done) { e.preventDefault(); e.stopPropagation(); if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); }
+    if (done) { e.preventDefault(); e.stopPropagation(); if (document.activeElement && document.activeElement !== document.body && e.code === 'Space') document.activeElement.blur(); }
   }, true);
 
   // ---------- 터치 기기(아이패드 등): 한 번 누른 선지·버튼에 남는 자국(호버 색) 없애기 ----------
