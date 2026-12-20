@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         알렌의서재 기본 스킨 (내 전용)
 // @namespace    allenslibrary-basic-me
-// @version      1.13.0
+// @version      1.13.1
 // @description  스킨 + 문제별 타이머 · 계산기 · 문제 위 필기 · 스와이프 (개인용)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
@@ -853,7 +853,13 @@
     let done = false;
     if (e.key === 'Enter' && !e.shiftKey) {
       const chk = kbBtn('정답 확인');
-      if (chk) { if (!chk.disabled && chk.getAttribute('aria-disabled') !== 'true') { chk.click(); swToast('정답 확인'); } done = true; }
+      if (chk) {
+        // 선지를 골라야만 눌러요: 고르면 사이트가 '정답입니다/오답입니다'를 숨긴 채로 미리 넣어 둬요
+        const picked = [...document.querySelectorAll('p, span, div')].some(e => !e.children.length && /^(정답|오답)입니다\.?$/.test((e.textContent || '').trim()));
+        if (!picked) swToast('선지를 먼저 골라 주세요');
+        else if (!chk.disabled && chk.getAttribute('aria-disabled') !== 'true') { chk.click(); swToast('정답 확인'); }
+        done = true;
+      }
       else if (kbAnswered()) { if (kbNext()) swToast('다음 문제 ›'); done = true; }
     } else if (e.code === 'BracketRight' || e.key === ']') {
       if (swGo(1) || (kbAnswered() && kbNext())) swToast('다음 문제 ›'); done = true;
