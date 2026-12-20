@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         알렌의서재 핑크 공주 스킨 (내 전용)
 // @namespace    allenslibrary-pink-me
-// @version      1.13.1
+// @version      1.13.2
 // @description  스킨 + 문제별 타이머 · 계산기 · 문제 위 필기 · 스와이프 (개인용)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
@@ -853,24 +853,11 @@
   }, { capture: true, passive: true });
 
   // ---------- 키보드 단축키 ----------
-  // Enter: 정답 확인 → (푼 뒤) 한 번 더 Enter: 다음 문제 / [ : 이전 문제 / ] : 다음 문제
+  // Enter: 정답 확인 (선지를 고른 뒤에만). 문제 이동은 사이트의 ← → 화살표 키를 그대로 써요
   // 글 입력칸·계산기·응원 문구 편집 중에는 동작하지 않아요
   const kbText = (b) => (b.innerText || b.textContent || '').replace(/\s+/g, ' ').trim();
   const kbVis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
   const kbBtn = (label) => [...document.querySelectorAll('button')].find(b => kbText(b) === label && kbVis(b) && !b.closest('#pp-deco, #ck-calc, #ck-memo'));
-  function kbAnswered() {
-    if (kbBtn('해설 닫기')) return true;
-    for (const e of document.querySelectorAll('p, span, div, h2, h3, h4')) {
-      if (!e.children.length && /^(정답|오답)입니다\.?$/.test((e.textContent || '').trim()) && kbVis(e)) return true;
-    }
-    return false;
-  }
-  function kbNext() {
-    if (swGo(1)) return true;
-    const b = kbBtn('다음 문제'); // 오늘의 문제 화면
-    if (b && !b.disabled) { b.click(); return true; }
-    return false;
-  }
   window.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || !isProbPage()) return;
     const t = e.target;
@@ -887,11 +874,6 @@
         else if (!chk.disabled && chk.getAttribute('aria-disabled') !== 'true') { chk.click(); swToast('정답 확인'); }
         done = true;
       }
-      else if (kbAnswered()) { if (kbNext()) swToast('다음 문제 ›'); done = true; }
-    } else if (e.code === 'BracketRight' || e.key === ']') {
-      if (swGo(1) || (kbAnswered() && kbNext())) swToast('다음 문제 ›'); done = true;
-    } else if (e.code === 'BracketLeft' || e.key === '[') {
-      if (swGo(-1)) swToast('‹ 이전 문제'); done = true;
     }
     if (done) { e.preventDefault(); e.stopPropagation(); if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); }
   }, true);
