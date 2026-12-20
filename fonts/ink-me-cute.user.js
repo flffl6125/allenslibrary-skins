@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         알렌의서재 만년필 다이어리 스킨 (내 전용)
 // @namespace    allenslibrary-ink-me
-// @version      1.14.1
+// @version      1.14.2
 // @description  스킨 + 문제별 타이머 · 계산기 · 문제 위 필기 · 스와이프 (개인용)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
@@ -276,6 +276,8 @@
     // 색이 칠해진 글씨 버튼(제출하기, 저장, 게시글 작성하기 등)
     for (const b of document.querySelectorAll('button, a')) {
       if (b.classList.contains('pp-solid') || b.classList.contains('pp-wbtn') || !b.textContent.trim() || b.closest('.pp-pop') || b.closest('#pp-edit') || b.closest('#ck-calc') || b.closest('#ck-memo') || b.closest('#ck-tools')) continue;
+      // 마우스를 올린 순간·누른 순간의 색으로 판단하지 않아요 / 선지는 칠한 버튼으로 보지 않아요
+      if (b.matches(':hover, :focus, :active') || (b.tagName === 'BUTTON' && b.querySelectorAll('p').length >= 2 && b.offsetWidth > 320)) continue;
       const bg = getComputedStyle(b).backgroundColor;
       if (isWhite(bg)) b.classList.add('pp-wbtn');
       else if (!isClear(bg)) b.classList.add('pp-solid');
@@ -283,6 +285,7 @@
     // 보기(선지) 버튼 표시
     for (const b of document.querySelectorAll('button:disabled, button')) {
       if (!b.classList.contains('pp-choice') && b.querySelectorAll('p').length >= 2 && b.offsetWidth > 320) b.classList.add('pp-choice');
+      if (b.classList.contains('pp-choice')) b.classList.remove('pp-solid', 'pp-wbtn');
     }
     // 형광펜·지우개 팝업: body 바로 아래 떠 있는 상자
     for (const p of document.body.children) {
@@ -867,8 +870,10 @@
   }, { capture: true, passive: true });
 
   // ---------- 키보드 단축키 ----------
-  // z: 이전 문제 / x: 다음 문제 (사이트의 ← → 화살표를 대신 눌러요). Enter·스페이스바는 사이트 원래 기능 그대로 둬요
+  // z: 이전 문제 / x: 다음 문제 (사이트의 ← → 화살표를 대신 눌러요) / Enter: 정답 확인 (선지를 고른 뒤에만). 스페이스바는 사이트 원래 기능 그대로
   // 한글 입력 상태(ㅋ, ㅌ)여도 돼요. 글 입력칸·계산기·응원 문구 편집 중에는 동작하지 않아요
+  const kbVis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
+  const kbBtn = (label) => [...document.querySelectorAll('button')].find(b => (b.innerText || '').replace(/\s+/g, ' ').trim() === label && kbVis(b) && !b.closest('#pp-deco, #ck-calc, #ck-memo'));
   const kbArrow = (right) => {
     const k = right ? 'ArrowRight' : 'ArrowLeft', kc = right ? 39 : 37;
     (document.activeElement && document.activeElement !== document.documentElement ? document.activeElement : document.body)
@@ -883,6 +888,16 @@
     let done = false;
     if (e.code === 'KeyX' && !e.shiftKey) { kbArrow(true); done = true; }
     else if (e.code === 'KeyZ' && !e.shiftKey) { kbArrow(false); done = true; }
+    else if (e.key === 'Enter' && !e.shiftKey) {
+      const chk = kbBtn('정답 확인');
+      if (chk) {
+        // 선지를 골라야만 눌러요: 고르면 사이트가 '정답입니다/오답입니다'를 숨긴 채로 미리 넣어 둬요
+        const picked = [...document.querySelectorAll('p, span, div')].some(el => !el.children.length && /^(정답|오답)입니다\.?$/.test((el.textContent || '').trim()));
+        if (!picked) swToast('선지를 먼저 골라 주세요');
+        else if (!chk.disabled && chk.getAttribute('aria-disabled') !== 'true') { chk.click(); swToast('정답 확인'); }
+        done = true;
+      }
+    }
     if (done) { e.preventDefault(); e.stopPropagation(); }
   }, true);
 
