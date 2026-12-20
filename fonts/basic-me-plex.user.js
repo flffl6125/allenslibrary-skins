@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         알렌의서재 기본 스킨 (내 전용)
 // @namespace    allenslibrary-basic-me
-// @version      1.12.3
+// @version      1.13.0
 // @description  스킨 + 문제별 타이머 · 계산기 · 문제 위 필기 · 스와이프 (개인용)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
@@ -824,6 +824,44 @@
     if (window.getSelection && String(getSelection()).length) return;
     if (swGo(dx < 0 ? 1 : -1)) swToast(dx < 0 ? '다음 문제 ›' : '‹ 이전 문제');
   }, { capture: true, passive: true });
+
+  // ---------- 키보드 단축키 ----------
+  // Enter: 정답 확인 → (푼 뒤) 한 번 더 Enter: 다음 문제 / [ : 이전 문제 / ] : 다음 문제
+  // 글 입력칸·계산기·응원 문구 편집 중에는 동작하지 않아요
+  const kbText = (b) => (b.innerText || b.textContent || '').replace(/\s+/g, ' ').trim();
+  const kbVis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
+  const kbBtn = (label) => [...document.querySelectorAll('button')].find(b => kbText(b) === label && kbVis(b) && !b.closest('#pp-deco, #ck-calc, #ck-memo'));
+  function kbAnswered() {
+    if (kbBtn('해설 닫기')) return true;
+    for (const e of document.querySelectorAll('p, span, div, h2, h3, h4')) {
+      if (!e.children.length && /^(정답|오답)입니다\.?$/.test((e.textContent || '').trim()) && kbVis(e)) return true;
+    }
+    return false;
+  }
+  function kbNext() {
+    if (swGo(1)) return true;
+    const b = kbBtn('다음 문제'); // 오늘의 문제 화면
+    if (b && !b.disabled) { b.click(); return true; }
+    return false;
+  }
+  window.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || !isProbPage()) return;
+    const t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    const ed = document.getElementById('pp-edit');
+    if (document.querySelector('#ck-calc.open') || (ed && ed.offsetWidth)) return;
+    let done = false;
+    if (e.key === 'Enter' && !e.shiftKey) {
+      const chk = kbBtn('정답 확인');
+      if (chk) { if (!chk.disabled && chk.getAttribute('aria-disabled') !== 'true') { chk.click(); swToast('정답 확인'); } done = true; }
+      else if (kbAnswered()) { if (kbNext()) swToast('다음 문제 ›'); done = true; }
+    } else if (e.code === 'BracketRight' || e.key === ']') {
+      if (swGo(1) || (kbAnswered() && kbNext())) swToast('다음 문제 ›'); done = true;
+    } else if (e.code === 'BracketLeft' || e.key === '[') {
+      if (swGo(-1)) swToast('‹ 이전 문제'); done = true;
+    }
+    if (done) { e.preventDefault(); e.stopPropagation(); if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); }
+  }, true);
 
   // ---------- 터치 기기(아이패드 등): 한 번 누른 선지·버튼에 남는 자국(호버 색) 없애기 ----------
   // 손가락·펜슬로 누르면 그 버튼이 계속 '마우스 올림' 상태로 남아서 색이 남아요. 터치 기기에선 그 스타일을 꺼요.
