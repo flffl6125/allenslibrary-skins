@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         알렌의서재 기본 다크 스킨 (내 전용)
 // @namespace    allenslibrary-basicdark-me
-// @version      1.14.2
+// @version      1.14.3
 // @description  스킨 + 문제별 타이머 · 계산기 · 문제 위 필기 · 스와이프 (개인용)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
@@ -22,6 +22,32 @@
     sv.innerHTML = '<filter id="ck-darkink" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0.2581 -0.3377 -0.5314 0.0000 1.0226 -0.6554 0.6151 -0.5985 0.0000 1.0263 -0.6375 -0.1060 0.0956 0.0000 1.0276 0 0 0 1 0"/></filter>';
     document.body.appendChild(sv); };
   setInterval(ppInk, 1000); addEventListener('DOMContentLoaded', ppInk); ppInk();
+  // 다크모드에서 잘 안 보이는 글씨(어두운 파란 링크 등)를 밝게 바꿔요. 글씨 색만 바꾸고 사이트 설정은 그대로예요
+  const ppRgb = (c) => { const m = c && c.match(/rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/); return m ? [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]] : null; };
+  const ppLum = (r, g, b) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+  const ppBg = (el) => { for (let e = el; e && e !== document.documentElement; e = e.parentElement) { const c = ppRgb(getComputedStyle(e).backgroundColor); if (c && c[3] > 0.5) return c; } return [24, 24, 27, 1]; };
+  const ppLight = (r, g, b, dark) => { r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b); let h = 0, s = 0; const l = (mx + mn) / 2; const d = mx - mn;
+    if (d) { s = d / (1 - Math.abs(2 * l - 1)); h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; if (h < 0) h += 360; }
+    const L2 = dark ? 16 : 74; return s < 0.15 ? `hsl(0,0%,${dark ? 10 : 90}%)` : `hsl(${Math.round(h)},${Math.round(Math.min(s, 0.9) * 100)}%,${L2}%)`; };
+  const ppSkip = (el) => el.closest('[id^="ck-"],[id^="pp-"],svg,canvas,img,video,input,textarea');
+  const ppSeen = new WeakSet();
+  const ppFixText = (root) => {
+    if (document.documentElement.getAttribute('data-theme') !== 'dark' || !root || !root.querySelectorAll) return;
+    root.querySelectorAll('a,span,strong,b,em,u,i,p,li,td,th,div,h1,h2,h3,h4,label,mark,font').forEach((el) => {
+      if (ppSeen.has(el)) return; ppSeen.add(el);
+      if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) return;
+      if (ppSkip(el)) return;
+      const cs = getComputedStyle(el); const c = ppRgb(cs.color); if (!c) return;
+      const bg = ppBg(el); const lb = ppLum(bg[0], bg[1], bg[2]); if (lb > 0.35) return; // 밝은 배경 위 글씨는 그대로
+      const lt = ppLum(c[0], c[1], c[2]); const ratio = (Math.max(lt, lb) + 0.05) / (Math.min(lt, lb) + 0.05);
+      if (ratio >= 4.5) return;
+      el.style.setProperty('color', ppLight(c[0], c[1], c[2], lb > 0.18), 'important'); el.dataset.ppdk = '1';
+      if (cs.textDecorationLine && cs.textDecorationLine.includes('underline')) el.style.setProperty('text-decoration-color', 'currentColor', 'important');
+    });
+  };
+  let ppDkT = 0; const ppDkRun = () => { clearTimeout(ppDkT); ppDkT = setTimeout(() => ppFixText(document.body), 250); };
+  addEventListener('DOMContentLoaded', () => { ppDkRun(); new MutationObserver(ppDkRun).observe(document.body, { childList: true, subtree: true }); });
+  setInterval(() => ppFixText(document.body), 4000);
   // ▼ 응원 문구 설정 (스킨 페이지의 '응원 문구 바꾸기'에서 바꿀 수 있어요)
   const BANNER_TEXT = "화이팅";
   const SHOW_DDAY = true;
