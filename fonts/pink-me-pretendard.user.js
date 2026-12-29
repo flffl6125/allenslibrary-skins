@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         알렌의서재 핑크 공주 스킨 (내 전용)
 // @namespace    allenslibrary-pink-me
-// @version      1.14.2
+// @version      1.14.5
 // @description  스킨 + 문제별 타이머 · 계산기 · 문제 위 필기 · 스와이프 (개인용)
 // @match        https://www.allenslibrary.com/*
 // @match        https://allenslibrary.com/*
@@ -984,9 +984,10 @@
   }
   document.addEventListener('click', (e) => {
     const b = e.target && e.target.closest && e.target.closest('button');
-    if (b && btnText(b) === '정답 확인') { setTimeout(tdFetch, 1500); setTimeout(tdFetch, 5000); }
+    if (!b) return; const bt = btnText(b); if (bt === '정답 확인') { setTimeout(tdFetch, 1500); setTimeout(tdFetch, 5000); } else if (/제출|채점|종료|확인|^예$/.test(bt)) { [2000, 6000, 15000].forEach((ms) => setTimeout(tdFetch, ms)); } // 모의고사는 정답 확인 없이 제출로 끝나요
   }, true);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tdFetch(); });
+  let tdHref = location.href; setInterval(() => { if (location.href !== tdHref) { tdHref = location.href; setTimeout(tdFetch, 2000); } }, 1000); // 화면이 바뀌면(제출 후 결과 화면 등) 다시 불러와요
 
   function tMount() {
     if (!document.getElementById('pp-deco') || !document.body) return;
